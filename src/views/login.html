@@ -1,0 +1,86 @@
+<section x-data="page('login')" class="auth-bg flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="w-full max-w-md">
+    <div class="mb-6 flex flex-col items-center text-center">
+      <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-content shadow-lg shadow-primary/30">
+        <i data-lucide="CheckCircle2" class="h-7 w-7"></i>
+      </div>
+      <h1 class="mt-3 text-2xl font-extrabold">Boleto Pago</h1>
+      <p class="mt-1 text-sm opacity-60">
+        Receitas, despesas, boletos e lembretes — mesmo offline.
+      </p>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body gap-4">
+        <!-- abas -->
+        <div role="tablist" class="tabs tabs-boxed tabs-sm mx-auto">
+          <button
+            role="tab"
+            class="tab"
+            :class="mode === 'entrar' && 'tab-active'"
+            @click="setMode('entrar')"
+          >
+            Entrar
+          </button>
+          <button
+            role="tab"
+            class="tab"
+            :class="mode === 'criar' && 'tab-active'"
+            @click="setMode('criar')"
+          >
+            Criar conta
+          </button>
+        </div>
+
+        <form @submit.prevent="submit" class="flex flex-col gap-3">
+          <label class="form-control w-full">
+            <span class="label"><span class="label-text font-semibold">E-mail</span></span>
+            <input
+              type="email"
+              x-model="email"
+              class="input input-bordered w-full"
+              placeholder="voce@exemplo.com"
+              autocomplete="email"
+              required
+            />
+          </label>
+
+          <label class="form-control w-full">
+            <span class="label"><span class="label-text font-semibold">Senha</span></span>
+            <input
+              type="password"
+              x-model="senha"
+              class="input input-bordered w-full"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              minlength="6"
+              required
+            />
+          </label>
+
+          <p x-show="erro" x-cloak class="alert alert-error py-2 text-sm" x-text="erro"></p>
+
+          <button type="submit" class="btn btn-primary mt-1" :disabled="loading">
+            <span x-show="loading" x-cloak class="loading loading-spinner loading-sm"></span>
+            <i data-lucide="LogIn" x-show="!loading" class="h-4 w-4"></i>
+            <span x-text="botao"></span>
+          </button>
+        </form>
+
+        <div class="divider text-xs opacity-50">ou</div>
+
+        <button class="btn btn-outline btn-success" @click="demo()" :disabled="loading">
+          <i data-lucide="Play" class="h-4 w-4"></i>
+          Explorar com dados de demonstração
+        </button>
+        <p class="text-center text-[11px] opacity-50">
+          Sem cadastro: testa todas as funções com dados locais no seu navegador.
+        </p>
+      </div>
+    </div>
+
+    <p class="mt-6 text-center text-[11px] opacity-40">
+      PWA instalável · funciona offline · seus dados, sua conta
+    </p>
+  </div>
+</section>

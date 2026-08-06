@@ -1,0 +1,175 @@
+<section x-data="page('dashboard')" class="space-y-6">
+  <template x-if="!$store.data.ready">
+    <div class="flex flex-col items-center justify-center gap-3 py-28 text-center opacity-60">
+      <span class="loading loading-spinner loading-lg text-primary"></span>
+      <p class="text-sm">Carregando suas finanças…</p>
+    </div>
+  </template>
+
+  <template x-if="$store.data.ready">
+    <div class="space-y-6">
+      <!-- cabeçalho -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold lg:text-2xl">Olá! 👋</h2>
+          <p class="text-sm opacity-60">
+            Mês de <span class="font-semibold" x-text="formatMonthBR(mes)"></span>
+          </p>
+        </div>
+        <button
+          class="btn btn-ghost btn-sm"
+          @click="$store.data.refreshFromCloud()"
+          :title="'Sincronizar'"
+        >
+          <i data-lucide="RefreshCw" class="h-4 w-4"></i>
+          Sincronizar
+        </button>
+      </div>
+
+      <!-- saldo -->
+      <div class="card bg-primary text-primary-content shadow-lg shadow-primary/20">
+        <div class="card-body p-6">
+          <div class="flex items-center justify-between">
+            <p class="flex items-center gap-2 text-sm opacity-80">
+              <i data-lucide="Wallet" class="h-4 w-4"></i> Saldo atual
+            </p>
+            <span class="badge badge-ghost badge-sm" x-text="$store.auth.demoMode ? 'Demo' : 'Nuvem'"></span>
+          </div>
+          <p class="mt-1 text-4xl font-extrabold tabular-nums tracking-tight" x-text="saldoBRL"></p>
+          <p class="mt-1 text-xs opacity-80" x-text="saldoHint"></p>
+        </div>
+      </div>
+
+      <!-- receitas x despesas do mês -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body gap-1 p-4">
+            <p class="flex items-center gap-1.5 text-xs opacity-70">
+              <i data-lucide="TrendingUp" class="h-4 w-4 text-success"></i> Receitas
+            </p>
+            <p class="text-lg font-bold tabular-nums text-success" x-text="receitasMesBRL"></p>
+            <p
+              class="text-[11px]"
+              :class="receitasDelta !== null && receitasDelta < 0 ? 'text-error' : 'text-success'"
+              x-text="deltaTexto(receitasMes, receitasAnterior, receitasDelta)"
+            ></p>
+          </div>
+        </div>
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body gap-1 p-4">
+            <p class="flex items-center gap-1.5 text-xs opacity-70">
+              <i data-lucide="TrendingDown" class="h-4 w-4 text-error"></i> Despesas
+            </p>
+            <p class="text-lg font-bold tabular-nums text-error" x-text="despesasMesBRL"></p>
+            <p
+              class="text-[11px]"
+              :class="despesasDelta !== null && despesasDelta > 0 ? 'text-error' : 'text-success'"
+              x-text="deltaTexto(despesasMes, despesasAnterior, despesasDelta)"
+            ></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- vencidas -->
+      <div x-show="vencidas.length" x-cloak>
+        <h3 class="mb-2 flex items-center gap-2 text-sm font-bold">
+          <i data-lucide="AlertTriangle" class="h-4 w-4 text-error"></i>
+          Vencidas
+          <span class="badge badge-error badge-sm" x-text="vencidas.length"></span>
+        </h3>
+        <div class="card border border-error/30 bg-error/5 shadow-sm">
+          <ul class="divide-y divide-base-300/60">
+            <template x-for="l in vencidas" :key="l.id">
+              <li class="flex items-center gap-3 px-4 py-3">
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+                  :style="'background-color:' + catColor(l.categoria_id)"
+                >
+                  <i :data-lucide="catIcon(l.categoria_id)" class="h-4 w-4"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium" x-text="l.descricao || 'Lançamento'"></p>
+                  <p class="text-[11px] opacity-60" x-text="catName(l.categoria_id) + ' · ' + fullDate(l.data)"></p>
+                </div>
+                <div class="text-right">
+                  <p class="text-sm font-bold tabular-nums text-error" x-text="brl(l.valor)"></p>
+                  <button
+                    class="btn btn-xs btn-error mt-1"
+                    @click="$store.data.togglePago(l)"
+                  >
+                    <i data-lucide="CircleCheck" class="h-3 w-3"></i> Paguei!
+                  </button>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <!-- a vencer -->
+      <div>
+        <h3 class="mb-2 flex items-center gap-2 text-sm font-bold">
+          <i data-lucide="CalendarDays" class="h-4 w-4 text-primary"></i>
+          A vencer (30 dias)
+          <span class="badge badge-primary badge-sm" x-text="aVencer.length"></span>
+        </h3>
+
+        <div x-show="!aVencer.length" class="card border border-dashed border-base-300 bg-base-100">
+          <div class="card-body flex flex-col items-center gap-2 py-8 text-center opacity-60">
+            <i data-lucide="PartyPopper" class="h-8 w-8"></i>
+            <p class="text-sm">Nenhuma conta para pagar nos próximos 30 dias 🎉</p>
+          </div>
+        </div>
+
+        <div x-show="aVencer.length" class="card border border-base-300 bg-base-100 shadow-sm">
+          <ul class="divide-y divide-base-300/60">
+            <template x-for="l in aVencer" :key="l.id">
+              <li class="flex items-center gap-3 px-4 py-3">
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+                  :style="'background-color:' + catColor(l.categoria_id)"
+                >
+                  <i :data-lucide="catIcon(l.categoria_id)" class="h-4 w-4"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium" x-text="l.descricao || 'Lançamento'"></p>
+                  <p class="text-[11px] opacity-60" x-text="shortDate(l.data)"></p>
+                </div>
+                <div class="text-right">
+                  <p class="text-sm font-bold tabular-nums" x-text="brl(l.valor)"></p>
+                  <span class="badge mt-1" :class="urgency(l).cls" x-text="urgency(l).label"></span>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <!-- gráficos -->
+      <div class="grid gap-4 lg:grid-cols-2">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="flex items-center gap-2 text-sm font-bold">
+              <i data-lucide="PieChart" class="h-4 w-4 text-primary"></i>
+              Despesas por categoria
+            </h3>
+            <div class="chart-wrap mt-2">
+              <canvas id="chart-pie" aria-label="Gráfico de despesas por categoria" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="flex items-center gap-2 text-sm font-bold">
+              <i data-lucide="BarChart3" class="h-4 w-4 text-primary"></i>
+              Últimos 6 meses
+            </h3>
+            <div class="chart-wrap mt-2">
+              <canvas id="chart-bars" aria-label="Gráfico de receitas e despesas dos últimos 6 meses" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+</section>

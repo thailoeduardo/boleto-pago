@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="emerald">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Configurações · Boleto Pago</title>
+    <meta
+      name="description"
+      content="Boleto Pago — controle de finanças pessoais: receitas, despesas e boletos, com suporte offline."
+    />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <style>
+      /* CSS crítico: evita flash de conteúdo sem estilo enquanto o bundle carrega */
+      [x-cloak] {
+        display: none !important;
+      }
+      html {
+        background-color: #f0fdf4;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #0f172a;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-base-100">
+    <div id="shell-root" x-data="shell()"></div>
+
+    <div id="content" class="lg:pl-64">
+      <main
+        id="view"
+        x-cloak
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-32 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        x-data="page"
+      >
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-xl font-bold lg:text-2xl">Configurações</h2>
+            <p class="text-sm opacity-60">Personalize o Boleto Pago</p>
+          </div>
+
+          <!-- banner demo -->
+          <div x-show="demoMode" x-cloak class="alert alert-info shadow-sm">
+            <i     class="fa-solid fa-flask text-xl"></i>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold">Modo demonstração</p>
+              <p class="text-xs opacity-80">
+                O Supabase não está configurado — os dados ficam apenas neste navegador. Adicione
+                <code class="font-mono">VITE_SUPABASE_URL</code> e
+                <code class="font-mono">VITE_SUPABASE_ANON_KEY</code> (ou <code class="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</code>)
+                no arquivo <code>.env</code> para usar a nuvem.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-xs" @click="limparDemo()">Reiniciar demo</button>
+          </div>
+
+          <!-- tema -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-palette text-base"></i> Aparência
+              </h3>
+              <div class="grid grid-cols-3 gap-2">
+                <button class="btn btn-sm" :class="settings.tema === 'light' ? 'btn-primary' : 'btn-outline'" @click="setTema('light')">
+                  <i     class="fa-solid fa-sun text-base"></i> Claro
+                </button>
+                <button class="btn btn-sm" :class="settings.tema === 'dark' ? 'btn-primary' : 'btn-outline'" @click="setTema('dark')">
+                  <i     class="fa-solid fa-moon text-base"></i> Escuro
+                </button>
+                <button class="btn btn-sm" :class="settings.tema === 'auto' ? 'btn-primary' : 'btn-outline'" @click="setTema('auto')">
+                  <i     class="fa-solid fa-mobile-screen-button text-base"></i> Auto
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- instalação -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-mobile-screen text-base"></i> Instalar o app
+              </h3>
+              <template x-if="instalado">
+                <p class="alert alert-success py-2 text-sm">
+                  <i     class="fa-solid fa-circle-check text-base"></i> App instalado e pronto para uso offline!
+                </p>
+              </template>
+              <template x-if="!instalado && instalavel">
+                <button class="btn btn-primary btn-sm" @click="instalar()">
+                  <i     class="fa-solid fa-download text-base"></i> Instalar agora
+                </button>
+              </template>
+              <template x-if="!instalado && !instalavel && ehIos">
+                <div class="text-sm">
+                  <p class="opacity-70">No iPhone/iPad:</p>
+                  <ol class="mt-1 list-inside list-decimal text-xs opacity-60">
+                    <li>Toque no botão <span class="font-semibold">Compartilhar</span> (⬆️) no Safari</li>
+                    <li>Escolha <span class="font-semibold">Adicionar à Tela de Início</span></li>
+                    <li>Abra o Boleto Pago pelo ícone criado</li>
+                  </ol>
+                </div>
+              </template>
+              <template x-if="!instalado && !instalavel && !ehIos">
+                <p class="text-sm opacity-60">
+                  Use o menu do navegador → <span class="font-semibold">Instalar aplicativo</span> para instalar.
+                </p>
+              </template>
+              <p class="text-[11px] opacity-50">
+                Com o app instalado, o service worker mantém tudo funcionando offline.
+              </p>
+            </div>
+          </div>
+
+          <!-- sincronização -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-rotate text-base"></i> Sincronização
+              </h3>
+              <div class="flex flex-wrap items-center gap-2 text-sm">
+                <span class="badge" :class="online ? 'badge-success' : 'badge-error'">
+                  <i x-show="online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
+                  <i x-show="!online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
+                  <span x-text="online ? ' Online' : ' Offline'"></span>
+                </span>
+                <span x-show="pending > 0" x-cloak class="badge badge-warning" x-text="pending + ' operações aguardando'"></span>
+                <span x-show="!pending" x-cloak class="text-xs opacity-50">Tudo sincronizado</span>
+                <button class="btn btn-sm btn-outline ml-auto" @click="sincronizarAgora()" :disabled="sincronizando">
+                  <span x-show="sincronizando" x-cloak class="loading loading-spinner loading-sm"></span>
+                  <i x-show="!sincronizando"     class="fa-solid fa-rotate text-base"></i>
+                  Sincronizar agora
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- conta -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-user text-base"></i> Conta
+              </h3>
+              <div class="flex items-center gap-3">
+                <div class="avatar placeholder">
+                  <div class="flex h-10 w-10 items-center justify-center rounded-full bg-neutral font-bold text-neutral-content">
+                    <span x-text="user?.email?.charAt(0).toUpperCase()"></span>
+                  </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-semibold" x-text="user?.email"></p>
+                  <p class="text-[11px] opacity-50" x-text="demoMode ? 'Conta de demonstração (local)' : 'Sincronizado com a nuvem'"></p>
+                </div>
+                <button class="btn btn-ghost btn-sm" @click="sair()">
+                  <i     class="fa-solid fa-right-from-bracket text-base"></i> Sair
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p class="pb-4 text-center text-[11px] opacity-40">
+            Boleto Pago v0.1 · feito com Vite, Tailwind, DaisyUI, Alpine.js e Supabase
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/pages/configuracoes.js"></script>
+  </body>
+</html>

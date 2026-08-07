@@ -12,11 +12,6 @@ export const CHART_COLORS = [
 Chart.defaults.font.family = 'inherit';
 Chart.defaults.plugins.legend.labels.color = '#94a3b8';
 
-export function destroyAllCharts() {
-  for (const chart of registry.values()) chart.destroy();
-  registry.clear();
-}
-
 function destroyChart(el) {
   const prev = registry.get(el);
   if (prev) {

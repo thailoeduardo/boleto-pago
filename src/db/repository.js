@@ -22,7 +22,10 @@ async function remoteOp(table, row, op) {
   if (op === 'insert') ({ error } = await q.insert(row));
   else if (op === 'update') ({ error } = await q.update(row).eq('id', row.id));
   else if (op === 'delete') ({ error } = await q.delete().eq('id', row.id));
-  if (error) throw error;
+  if (error) {
+    console.error(`[remoteOp ERROR] table=${table} op=${op}:`, error);
+    throw error;
+  }
 }
 
 async function queueOp(table, row, op) {
@@ -40,7 +43,8 @@ export async function mutate(table, row, op = 'insert') {
   } else {
     await localdb.delete(table, row.id);
   }
-  if (isSupabaseConfigured) {
+  // o usuário demo não sincroniza com a nuvem
+  if (isSupabaseConfigured && currentUserId !== 'demo') {
     if (navigator.onLine) {
       try {
         await remoteOp(table, row, op);
@@ -62,7 +66,8 @@ export async function mutateMany(table, rows) {
     r.updated_at = now;
   }
   await localdb.bulkPut(table, rows);
-  if (isSupabaseConfigured) {
+  // o usuário demo não sincroniza com a nuvem
+  if (isSupabaseConfigured && currentUserId !== 'demo') {
     if (navigator.onLine) {
       try {
         const { error } = await supabase.from(table).insert(rows);
@@ -87,7 +92,8 @@ function isPermanentError(e) {
 }
 
 export async function flushQueue() {
-  if (!isSupabaseConfigured || !navigator.onLine) {
+  // usuário demo nunca enfileira operações para a nuvem
+  if (!isSupabaseConfigured || !navigator.onLine || currentUserId === 'demo') {
     const pending = (await localdb.getQueue()).length;
     return { flushed: 0, pending };
   }
@@ -121,14 +127,20 @@ export async function pullAll(userId) {
     for (const table of TABLES) {
       const { data, error } = await supabase.from(table).select('*').eq('user_id', userId);
       if (error) throw error;
-      await localdb.clear(table);
-      if (data?.length) await localdb.bulkPut(table, data);
+      const queue = await localdb.getQueue();
+      const hasPendingOps = queue.some((q) => q.table === table);
+      if (data?.length || !hasPendingOps) {
+        await localdb.clear(table);
+        if (data?.length) await localdb.bulkPut(table, data);
+      }
     }
     await localdb.metaSet('lastSync', Date.now());
   } catch (e) {
     console.warn('[pullAll] sem conexão — mantendo dados locais', e.message);
   }
 }
+
+/* ----------------------------- geradores ----------------------------- */
 
 /**
  * Prepara o repositório para um usuário.
@@ -195,21 +207,33 @@ function daysInMonth(y, m) {
 export function generateLancamentos(conta) {
   const hoje = new Date();
   const rows = [];
-  let start = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-  // se o vencimento deste mês já passou, começa no próximo
-  if (hoje.getDate() > conta.dia_vencimento) {
-    start = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+  // Sempre inclui o mês atual
+  const start = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  let ate;
+  if (conta.gerar_ate) {
+    const parts = String(conta.gerar_ate).split('-');
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10); // 1..12
+    if (!isNaN(year) && !isNaN(month)) {
+      // Fim do mês limite (último dia, 23:59:59)
+      ate = new Date(year, month, 0, 23, 59, 59);
+    } else {
+      ate = new Date(conta.gerar_ate);
+    }
+  } else {
+    // Padrão: 12 meses à frente a partir do mês atual (fim do 12º mês)
+    ate = new Date(hoje.getFullYear(), hoje.getMonth() + 12, 0, 23, 59, 59);
   }
-  const ate = conta.gerar_ate ? new Date(conta.gerar_ate) : new Date(hoje.getFullYear(), hoje.getMonth() + 12, 1);
 
   const iter = new Date(start);
-  let lastKey = null;
+  let lastDateISO = null;
   while (iter <= ate) {
     const day = Math.min(conta.dia_vencimento, daysInMonth(iter.getFullYear(), iter.getMonth()));
     const data = toISODate(new Date(iter.getFullYear(), iter.getMonth(), day));
     rows.push({
       id: makeId(),
-      user_id: conta.user_id,
+      user_id: conta.user_id || currentUserId,
       conta_id: conta.id,
       tipo: 'despesa',
       valor: conta.valor,
@@ -225,26 +249,48 @@ export function generateLancamentos(conta) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
-    lastKey = data.slice(0, 7);
+    lastDateISO = data;
     iter.setMonth(iter.getMonth() + 1);
   }
-  return { rows, geradoAte: lastKey };
+  return { rows, geradoAte: lastDateISO };
 }
 
-/** Recria lançamentos futuros de uma conta (ao editar valor/dia) */
+/** Recria e sincroniza os lançamentos de uma conta em todos os meses (ao editar nome/valor/dia/categoria) */
 export async function regenerateConta(conta) {
-  // remove lançamentos futuros não pagos da conta
-  const hoje = toISODate(new Date());
-  const futuros = (await localdb.getAll('lancamentos')).filter(
-    (l) => l.conta_id === conta.id && !l.pago && l.data >= hoje,
+  const mesAtual = toISODate(new Date()).slice(0, 7);
+  const todos = await localdb.getAll('lancamentos');
+
+  // Atualiza nome, categoria e forma de pagamento de lançamentos passados não pagos desta conta
+  const passadosNaoPagos = todos.filter(
+    (l) => l.conta_id === conta.id && !l.pago && l.data.slice(0, 7) < mesAtual,
+  );
+  for (const l of passadosNaoPagos) {
+    await mutate(
+      'lancamentos',
+      {
+        ...l,
+        descricao: conta.nome,
+        categoria_id: conta.categoria_id,
+        forma_pagamento: conta.forma_pagamento || l.forma_pagamento,
+        observacao: conta.observacao || l.observacao,
+      },
+      'update',
+    );
+  }
+
+  // Remove os lançamentos não pagos a partir do mês atual para recriar com os novos dados
+  const futuros = todos.filter(
+    (l) => l.conta_id === conta.id && !l.pago && l.data.slice(0, 7) >= mesAtual,
   );
   for (const l of futuros) {
     await mutate('lancamentos', { id: l.id }, 'delete');
   }
+
   const { rows, geradoAte } = generateLancamentos(conta);
   await mutateMany('lancamentos', rows);
   return { rows, geradoAte };
 }
+
 
 /* -------------------------------- storage -------------------------------- */
 

@@ -2,18 +2,33 @@
 import Alpine from 'alpinejs';
 import { supabase, isSupabaseConfigured } from '../api/supabase.js';
 import { resetLocalCache } from '../db/repository.js';
-import { checkReminders } from '../utils/notifications.js';
-import { getSettings } from '../utils/settings.js';
 
 const DEMO_KEY = 'bp_demo_user';
 
 Alpine.store('auth', {
   user: null,
   loading: true,
-  demoMode: !isSupabaseConfigured,
 
-  async init() {
-    if (supabase) {
+  // o modo demo é definido pelo usuário ativo, não pela config do Supabase
+  get demoMode() {
+    return this.user?.id === 'demo';
+  },
+
+  // ATENÇÃO: o nome NÃO pode ser `init` — o Alpine chama `init()` de stores
+  // automaticamente no momento do registro, quando a store `data` ainda não
+  // existe. Por isso este método é chamado explicitamente pelo boot.
+  async initSession() {
+    // 1º) sessão demo local (funciona mesmo com Supabase configurado)
+    const stored = localStorage.getItem(DEMO_KEY);
+    if (stored) {
+      try {
+        this.user = JSON.parse(stored);
+        await this.afterAuth(this.user);
+      } catch {
+        localStorage.removeItem(DEMO_KEY);
+      }
+    } else if (supabase) {
+      // 2º) sessão do Supabase
       const { data } = await supabase.auth.getSession();
       if (data.session?.user) {
         this.user = data.session.user;
@@ -30,16 +45,6 @@ Alpine.store('auth', {
           await this.afterSignOut();
         }
       });
-    } else {
-      const stored = localStorage.getItem(DEMO_KEY);
-      if (stored) {
-        try {
-          this.user = JSON.parse(stored);
-          await this.afterAuth(this.user);
-        } catch {
-          localStorage.removeItem(DEMO_KEY);
-        }
-      }
     }
     this.loading = false;
   },
@@ -47,13 +52,8 @@ Alpine.store('auth', {
   async afterAuth(user) {
     const data = Alpine.store('data');
     await data.syncWithCloud(user.id, this.demoMode);
-    const hash = location.hash || '';
-    if (hash === '#/login' || !hash) location.hash = '/dashboard';
-    // lembretes ao entrar
-    const settings = getSettings();
-    if (settings.lembretes) {
-      checkReminders(Alpine.store('data').lancamentos, settings);
-    }
+    // depois de autenticar, só sai do login (as demais páginas não são tocadas)
+    if (location.pathname === '/login.html') location.href = '/';
   },
 
   async afterSignOut() {
@@ -63,7 +63,7 @@ Alpine.store('auth', {
     data.categorias = [];
     data.contas = [];
     await resetLocalCache();
-    if (location.hash !== '#/login') location.hash = '/login';
+    if (location.pathname !== '/login.html') location.href = '/login.html';
   },
 
   async signUp(email, password) {
@@ -75,6 +75,7 @@ Alpine.store('auth', {
     });
     if (error) throw error;
     if (data.session) {
+      localStorage.removeItem(DEMO_KEY); // a conta real prevalece sobre a demo
       this.user = data.session.user;
       await this.afterAuth(this.user);
     }
@@ -85,6 +86,7 @@ Alpine.store('auth', {
     if (!supabase) throw new Error('Configure o Supabase para entrar.');
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    localStorage.removeItem(DEMO_KEY); // a conta real prevalece sobre a demo
     this.user = data.session.user;
     await this.afterAuth(this.user);
     return data;

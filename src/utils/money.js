@@ -25,6 +25,15 @@ export function parseBRLToCents(str) {
   return Math.round(n * 100);
 }
 
+/** Formata entrada do usuário ao digitar para moeda pt-BR (ex: "140086" → "1.400,86") */
+export function formatCurrencyInput(raw) {
+  if (raw === null || raw === undefined) return '0,00';
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits || digits === '0') return '0,00';
+  const cents = parseInt(digits, 10);
+  return centsToBRPlain(cents);
+}
+
 /** Formata compacto para números grandes: R$ 12,3 mil */
 export function formatCompact(cents) {
   const v = cents / 100;

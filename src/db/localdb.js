@@ -1,119 +1,113 @@
-// Camada de persistência local (IndexedDB) — cache offline + fila de sincronização
-const DB_NAME = 'boleto-pago';
-const DB_VERSION = 1;
+// Camada de persistência local (localStorage) — cache offline + fila de sincronização.
+// Substituiu o IndexedDB: mesma API, porém síncrona e sem versionamento.
+const KEY = 'bp_local';
 const TABLES = ['categorias', 'lancamentos', 'contas_recorrentes'];
 
-let dbPromise = null;
+const emptyState = () => ({
+  categorias: [],
+  lancamentos: [],
+  contas_recorrentes: [],
+  queue: [],
+  meta: {},
+});
 
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      for (const t of TABLES) {
-        if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' });
-      }
-      if (!db.objectStoreNames.contains('queue')) {
-        db.createObjectStore('queue', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('IndexedDB bloqueado por outra aba'));
-  });
-}
-
-async function db() {
-  if (!dbPromise) {
-    // se a abertura falhar (ex.: bloqueada por outra aba), permite nova tentativa
-    dbPromise = openDB().catch((e) => {
-      dbPromise = null;
-      throw e;
-    });
+function readState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return emptyState();
+    return { ...emptyState(), ...JSON.parse(raw) };
+  } catch {
+    return emptyState();
   }
-  return dbPromise;
 }
 
-function request(req) {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+function writeState(state) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (e) {
+    // limite de ~5 MB (comprovantes em data URL podem estourar)
+    console.warn('[localdb] localStorage cheio ou indisponível', e.message);
+  }
 }
+
+let queueSeq = 0;
 
 export const localdb = {
   async getAll(store) {
-    const d = await db();
-    return request(d.transaction(store).objectStore(store).getAll());
+    return readState()[store] || [];
   },
 
   async get(store, key) {
-    const d = await db();
-    return request(d.transaction(store).objectStore(store).get(key));
+    return (readState()[store] || []).find((r) => r.id === key) || null;
   },
 
   async put(store, row) {
-    const d = await db();
-    return request(d.transaction(store, 'readwrite').objectStore(store).put(row));
+    const s = readState();
+    const rows = s[store];
+    const i = rows.findIndex((r) => r.id === row.id);
+    if (i >= 0) rows[i] = row;
+    else rows.push(row);
+    writeState(s);
   },
 
   async bulkPut(store, rows) {
     if (!rows.length) return;
-    const d = await db();
-    const tx = d.transaction(store, 'readwrite');
-    const s = tx.objectStore(store);
-    for (const r of rows) s.put(r);
-    return new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
+    const s = readState();
+    const map = new Map(s[store].map((r) => [r.id, r]));
+    for (const r of rows) map.set(r.id, r);
+    s[store] = [...map.values()];
+    writeState(s);
   },
 
   async delete(store, id) {
-    const d = await db();
-    return request(d.transaction(store, 'readwrite').objectStore(store).delete(id));
+    const s = readState();
+    s[store] = s[store].filter((r) => r.id !== id);
+    writeState(s);
   },
 
   async clear(store) {
-    const d = await db();
-    return request(d.transaction(store, 'readwrite').objectStore(store).clear());
+    const s = readState();
+    s[store] = [];
+    writeState(s);
   },
 
   async clearAll() {
-    for (const t of TABLES) await this.clear(t);
+    const s = readState();
+    for (const t of TABLES) s[t] = [];
+    writeState(s);
   },
 
-  // ---- fila de sincronização
+  // ---- fila de sincronização ----
   async enqueue(item) {
-    const d = await db();
-    return request(d.transaction('queue', 'readwrite').objectStore('queue').add(item));
+    const s = readState();
+    s.queue.push({ id: `${Date.now()}-${++queueSeq}`, ...item });
+    writeState(s);
   },
 
   async getQueue() {
-    const d = await db();
-    return request(d.transaction('queue').objectStore('queue').getAll());
+    return readState().queue;
   },
 
   async removeFromQueue(id) {
-    const d = await db();
-    return request(d.transaction('queue', 'readwrite').objectStore('queue').delete(id));
+    const s = readState();
+    s.queue = s.queue.filter((q) => q.id !== id);
+    writeState(s);
   },
 
   async clearQueue() {
-    const d = await db();
-    return request(d.transaction('queue', 'readwrite').objectStore('queue').clear());
+    const s = readState();
+    s.queue = [];
+    writeState(s);
   },
 
-  // ---- metadados (chave → valor)
+  // ---- metadados (chave → valor) ----
   async metaGet(key) {
-    const d = await db();
-    return request(d.transaction('meta').objectStore('meta').get(key));
+    return readState().meta[key] ?? null;
   },
 
   async metaSet(key, value) {
-    const d = await db();
-    return request(d.transaction('meta', 'readwrite').objectStore('meta').put(value, key));
+    const s = readState();
+    s.meta[key] = value;
+    writeState(s);
   },
 };

@@ -1,6 +1,5 @@
 // Diálogo de confirmação global
 import Alpine from 'alpinejs';
-import { refreshIcons } from '../utils/icons.js';
 
 Alpine.data('confirmBox', () => ({
   get open() {
@@ -15,7 +14,6 @@ Alpine.data('confirmBox', () => ({
       const d = this.$el;
       if (v) {
         if (typeof d.showModal === 'function') d.showModal();
-        this.$nextTick(refreshIcons);
       } else if (typeof d.close === 'function') {
         d.close();
       }

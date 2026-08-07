@@ -1,14 +1,13 @@
-// View: Configurações
+// Página: Configurações
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
 import { getSettings, saveSettings } from '../utils/settings.js';
-import { ensureNotificationPermission, notificationsSupported } from '../utils/notifications.js';
 import { localdb } from '../db/localdb.js';
 import { resetLocalCache } from '../db/repository.js';
-import { refreshIcons } from '../utils/icons.js';
 
-export function configuracoesPage() {
+function configuracoesPage() {
   return {
     settings: { ...getSettings() },
-    permState: '',
     pending: 0,
     sincronizando: false,
 
@@ -34,41 +33,12 @@ export function configuracoesPage() {
     async init() {
       this.$store.data.ensureLoaded();
       this.pending = (await localdb.getQueue()).length;
-      this.permState = notificationsSupported() ? Notification.permission : 'unsupported';
-      this.$watch('settings.lembretes', (v) => saveSettings({ lembretes: v }));
-      this.$watch('settings.diasAntes', (v) => saveSettings({ diasAntes: Number(v) }));
-      this.$watch('settings.hora', (v) => saveSettings({ hora: v }));
     },
 
     setTema(t) {
       this.$store.ui.setTheme(t);
       this.settings.tema = t;
-    },
-
-    async pedirPermissao() {
-      const r = await ensureNotificationPermission();
-      this.permState = r;
-      if (r === 'granted') {
-        this.$store.ui.pushToast('Notificações permitidas 🎉', 'success');
-        new Notification('Boleto Pago', {
-          body: 'Você será avisado quando suas contas estiverem a vencer.',
-          icon: '/icons/pwa-192x192.png',
-        });
-      } else if (r === 'denied') {
-        this.$store.ui.pushToast('Permissão negada — libere nas configurações do navegador', 'warning');
-      }
-    },
-
-    async testarNotificacao() {
-      if (this.permState !== 'granted') {
-        await this.pedirPermissao();
-      }
-      if (this.permState === 'granted') {
-        new Notification('Boleto Pago — teste', {
-          body: 'Este é um lembrete de vencimento! ✅',
-          icon: '/icons/pwa-192x192.png',
-        });
-      }
+      saveSettings({ tema: t });
     },
 
     async instalar() {
@@ -121,3 +91,6 @@ export function configuracoesPage() {
     },
   };
 }
+
+Alpine.data('page', () => configuracoesPage());
+startApp();

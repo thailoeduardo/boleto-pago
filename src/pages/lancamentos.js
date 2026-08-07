@@ -1,14 +1,17 @@
-// View: Lançamentos (extrato)
-import { centsToBRL, parseBRLToCents } from '../utils/money.js';
+// Página: Lançamentos (extrato)
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
+import { centsToBRL, parseBRLToCents, centsToBRPlain, formatCurrencyInput } from '../utils/money.js';
 import {
   todayISO,
   currentMonthKey,
   monthKeyOf,
   formatDateBR,
   formatDateBRShort,
+  shiftMonthKey,
+  formatMonthBR,
 } from '../utils/date.js';
 import { FORMAS_PAGAMENTO, RECORRENCIAS } from '../utils/constants.js';
-import { refreshIcons } from '../utils/icons.js';
 
 const emptyForm = () => ({
   id: null,
@@ -25,7 +28,7 @@ const emptyForm = () => ({
   anexoNome: null,
 });
 
-export function lancamentosPage() {
+function lancamentosPage() {
   return {
     filtroMes: currentMonthKey(),
     filtroMesAtivo: true,
@@ -96,6 +99,20 @@ export function lancamentosPage() {
 
     alternarMesAtivo() {
       this.filtroMesAtivo = !this.filtroMesAtivo;
+    },
+
+    mesAnterior() {
+      this.filtroMes = shiftMonthKey(this.filtroMes, -1);
+      this.filtroMesAtivo = true;
+    },
+
+    proximoMes() {
+      this.filtroMes = shiftMonthKey(this.filtroMes, 1);
+      this.filtroMesAtivo = true;
+    },
+
+    get mesFormatado() {
+      return formatMonthBR(this.filtroMes);
     },
 
     /* ------------------------------ helpers ------------------------------ */
@@ -180,7 +197,7 @@ export function lancamentosPage() {
       this.form = {
         id: l.id,
         tipo: l.tipo,
-        valorStr: (l.valor / 100).toFixed(2).replace('.', ','),
+        valorStr: centsToBRPlain(l.valor),
         descricao: l.descricao || '',
         categoriaId: l.categoria_id || null,
         data: l.data,
@@ -195,6 +212,10 @@ export function lancamentosPage() {
         this.form.categoriaId = this.$store.data.catByTipo(l.tipo)[0]?.id ?? null;
       }
       this.formOpen = true;
+    },
+
+    formatValorInput(e) {
+      this.form.valorStr = formatCurrencyInput(e.target.value);
     },
 
     fecharForm() {
@@ -212,6 +233,12 @@ export function lancamentosPage() {
     },
     get categoriasForm() {
       return this.$store.data.catByTipo(this.form.tipo);
+    },
+    mudaTipoForm() {
+      const list = this.categoriasForm;
+      if (!list.some((c) => c.id === this.form.categoriaId)) {
+        this.form.categoriaId = list[0]?.id ?? null;
+      }
     },
     get podeSalvar() {
       return parseBRLToCents(this.form.valorStr) > 0 && this.form.categoriaId && !this.formSalvando;
@@ -293,12 +320,13 @@ export function lancamentosPage() {
         if (!d) return;
         if (v) {
           if (typeof d.showModal === 'function') d.showModal();
-          this.$nextTick(refreshIcons);
         } else if (typeof d.close === 'function') {
           d.close();
         }
       });
-      this.$watch('filtrados.length', () => this.$nextTick(refreshIcons));
     },
   };
 }
+
+Alpine.data('page', () => lancamentosPage());
+startApp();

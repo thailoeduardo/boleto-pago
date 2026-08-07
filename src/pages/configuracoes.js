@@ -43,7 +43,14 @@ function configuracoesPage() {
 
     async instalar() {
       const prompt = this.$store.ui.deferredPrompt;
-      if (!prompt) return;
+      if (!prompt) {
+        if (this.ehIos) {
+          this.$store.ui.pushToast('No Safari (iOS): toque no botão Compartilhar (⬆️) e Adicionar à Tela de Início', 'info');
+        } else {
+          this.$store.ui.pushToast('Abra o menu do navegador (⋮) e selecione "Instalar aplicativo"', 'info');
+        }
+        return;
+      }
       prompt.prompt();
       await prompt.userChoice;
       this.$store.ui.deferredPrompt = null;

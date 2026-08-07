@@ -78,12 +78,42 @@ input::-webkit-datetime-edit-year-field {
   outline: none !important;
 }
 
+/* Oculta o ícone nativo de calendário do WebKit quando overlay em custom inputs */
+.clean-month-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.clean-month-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
 /* Limite de altura e barra de rolagem em todos os dropdowns do sistema */
 .dropdown-content.menu {
   max-height: 12.5rem !important; /* ~200px */
   overflow-y: auto !important;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+/* Garante que a barra lateral desktop (aside) NUNCA apareça em telas mobile */
+@media (max-width: 1023.98px) {
+  aside {
+    display: none !important;
+  }
 }
 
 input, select, textarea, button, a, label {

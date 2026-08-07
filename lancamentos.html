@@ -42,90 +42,184 @@
       >
         <section class="space-y-5">
           <!-- cabeçalho -->
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-extrabold tracking-tight lg:text-3xl">Lançamentos</h2>
               <p class="text-sm opacity-60">Registre e acompanhe suas entradas e saídas</p>
             </div>
-            <button class="btn btn-primary btn-sm gap-2 font-semibold shadow-md shadow-primary/20" @click="novo()">
+            <button class="btn btn-primary btn-sm w-full sm:w-auto gap-2 font-semibold shadow-md shadow-primary/20" @click="novo()">
               <i class="fa-solid fa-plus text-sm"></i>
               Novo lançamento
             </button>
           </div>
 
           <!-- filtros -->
-          <div class="card border border-base-300 bg-base-100/90 shadow-sm overflow-visible">
-            <div class="card-body gap-3 p-3.5">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <!-- Seletor de mês -->
-                <div class="join w-full shadow-xs">
+          <div class="card border border-base-300 bg-base-100 shadow-sm overflow-visible">
+            <div class="card-body gap-3 p-3 sm:p-4">
+              <!-- Linha 1: Seletor de Mês + Botão Voltar Mês Atual + Tabs (Tipo) -->
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                
+                <!-- Seletor de mês estilizado + Botão de Retorno ao Mês Atual -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0 flex-1">
+                  <!-- Seletor de mês com setas -->
+                  <div class="join w-full sm:w-auto shadow-xs border border-base-300 rounded-xl overflow-hidden bg-base-200/40">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost join-item px-3 border-r border-base-300/60 hover:bg-base-200 z-20"
+                      @click.stop="mesAnterior()"
+                      :disabled="!filtroMesAtivo"
+                      title="Mês anterior"
+                      aria-label="Mês anterior"
+                    >
+                      <i class="fa-solid fa-chevron-left text-sm font-bold"></i>
+                    </button>
+
+                    <!-- Gatilho de mês customizado + input month transparente -->
+                    <div
+                      class="relative flex-1 sm:w-48 flex items-center justify-center px-3 py-1 bg-base-100 cursor-pointer group hover:bg-base-200/50 transition-colors overflow-hidden"
+                      @click="abrirSeletorMes($event)"
+                    >
+                      <div class="flex items-center gap-2 text-xs font-extrabold truncate select-none pointer-events-none z-0">
+                        <i class="fa-solid fa-calendar-day text-primary text-xs shrink-0"></i>
+                        <span x-text="filtroMesAtivo ? mesFormatado : 'Todos os meses'" class="truncate"></span>
+                      </div>
+                      <input
+                        type="month"
+                        x-model="filtroMes"
+                        class="clean-month-input z-10"
+                        :disabled="!filtroMesAtivo"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost join-item px-3 border-l border-base-300/60 hover:bg-base-200 z-20"
+                      @click.stop="proximoMes()"
+                      :disabled="!filtroMesAtivo"
+                      title="Próximo mês"
+                      aria-label="Próximo mês"
+                    >
+                      <i class="fa-solid fa-chevron-right text-sm font-bold"></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm join-item px-3 border-l border-base-300/60 transition-colors z-20"
+                      @click.stop="alternarMesAtivo()"
+                      :class="filtroMesAtivo ? 'btn-primary text-primary-content font-bold' : 'btn-ghost opacity-60'"
+                      :title="filtroMesAtivo ? 'Filtrando por mês' : 'Exibindo todos os meses'"
+                    >
+                      <i class="fa-solid fa-calendar-days text-xs"></i>
+                    </button>
+                  </div>
+
+                  <!-- Botão "Voltar para o mês atual" (100% no mobile abaixo do seletor, com ícone e texto completo) -->
                   <button
+                    x-show="filtroMesAtivo && !eMesAtual"
+                    x-cloak
                     type="button"
-                    class="btn btn-sm join-item px-3 border-base-300"
-                    @click="mesAnterior()"
-                    :disabled="!filtroMesAtivo"
-                    title="Mês anterior"
+                    @click="irParaMesAtual()"
+                    class="btn btn-sm btn-outline btn-primary rounded-xl w-full sm:w-auto shrink-0 gap-2 font-bold shadow-xs"
+                    title="Voltar para o mês atual"
                   >
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                  </button>
-                  <input
-                    type="month"
-                    x-model="filtroMes"
-                    class="input input-sm input-bordered join-item w-full text-center font-semibold text-sm"
-                    :disabled="!filtroMesAtivo"
-                  />
-                  <button
-                    type="button"
-                    class="btn btn-sm join-item px-3 border-base-300"
-                    @click="proximoMes()"
-                    :disabled="!filtroMesAtivo"
-                    title="Próximo mês"
-                  >
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm join-item px-3"
-                    @click="alternarMesAtivo()"
-                    :class="filtroMesAtivo ? 'btn-primary' : 'btn-ghost border-base-300'"
-                    :title="filtroMesAtivo ? 'Filtrando por mês' : 'Exibindo todos os meses'"
-                  >
-                    <i class="fa-solid fa-calendar-days text-sm"></i>
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                    <span>Voltar para o mês atual</span>
                   </button>
                 </div>
 
-                <!-- Tipo de Lançamento -->
-                <select x-model="filtroTipo" class="select select-sm select-bordered w-full font-medium">
-                  <option value="todos">Todos os tipos (Receitas e Despesas)</option>
-                  <option value="despesa">Apenas Despesas</option>
-                  <option value="receita">Apenas Receitas</option>
-                </select>
+                <!-- Tabs Segmentadas de Tipo (Todos | Despesas | Receitas) -->
+                <div class="grid grid-cols-3 gap-1 bg-base-200/80 p-1 rounded-xl text-xs font-semibold shrink-0 sm:w-64">
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'todos'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center"
+                    :class="filtroTipo === 'todos' ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'despesa'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+                    :class="filtroTipo === 'despesa' ? 'bg-error/15 text-error font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    <span class="h-2 w-2 rounded-full bg-error shrink-0"></span>
+                    <span>Despesas</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'receita'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+                    :class="filtroTipo === 'receita' ? 'bg-success/15 text-success font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    <span class="h-2 w-2 rounded-full bg-success shrink-0"></span>
+                    <span>Receitas</span>
+                  </button>
+                </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <!-- Categorias -->
-                <select x-model="filtroCategoria" class="select select-sm select-bordered w-full font-medium">
-                  <option value="todas">Todas as categorias</option>
-                  <template x-for="c in categoriasFiltro" :key="c.id">
-                    <option :value="c.id" x-text="c.nome"></option>
-                  </template>
-                </select>
+              <!-- Linha 2: Busca por texto + Categoria -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- Campo de Busca -->
+                <div class="relative flex items-center">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 text-xs opacity-50 pointer-events-none"></i>
+                  <input
+                    type="search"
+                    x-model="busca"
+                    class="input input-sm input-bordered pl-8 pr-8 w-full text-sm placeholder:opacity-50 font-medium"
+                    placeholder="Buscar por descrição ou categoria…"
+                  />
+                  <button
+                    x-show="busca"
+                    x-cloak
+                    type="button"
+                    @click="busca = ''"
+                    class="absolute right-2.5 text-xs opacity-40 hover:opacity-100 p-1"
+                    title="Limpar busca"
+                  >
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
 
-                <!-- Busca por texto -->
-                <label class="input input-sm input-bordered flex items-center gap-2">
-                  <i class="fa-solid fa-magnifying-glass text-xs opacity-50"></i>
-                  <input type="search" x-model="busca" class="w-full text-sm placeholder:opacity-50" placeholder="Buscar por descrição ou categoria…" />
-                </label>
+                <!-- Dropdown de Categorias -->
+                <div class="relative">
+                  <select x-model="filtroCategoria" class="select select-sm select-bordered w-full font-medium text-xs sm:text-sm">
+                    <option value="todas">Todas as categorias</option>
+                    <template x-for="c in categoriasFiltro" :key="c.id">
+                      <option :value="c.id" x-text="c.nome"></option>
+                    </template>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Linha 3 (opcional): Barra de Filtros Ativos / Limpeza Rápida -->
+              <div x-show="temFiltroAtivo" x-cloak class="flex items-center justify-between pt-1 border-t border-base-200/80 text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-semibold opacity-60">Filtros aplicados:</span>
+                  <span x-show="!filtroMesAtivo" class="badge badge-xs badge-ghost font-medium">Todos os meses</span>
+                  <span x-show="filtroTipo !== 'todos'" class="badge badge-xs font-bold" :class="filtroTipo === 'despesa' ? 'badge-error text-white' : 'badge-success text-white'" x-text="filtroTipo === 'despesa' ? 'Apenas Despesas' : 'Apenas Receitas'"></span>
+                  <span x-show="filtroCategoria !== 'todas'" class="badge badge-xs badge-primary font-medium" x-text="catName(filtroCategoria)"></span>
+                  <span x-show="busca.trim()" class="badge badge-xs badge-neutral font-mono" x-text="'&quot;' + busca.trim() + '&quot;'"></span>
+                </div>
+                <button
+                  type="button"
+                  @click="limparFiltros()"
+                  class="btn btn-link btn-xs text-error font-semibold no-underline hover:underline p-0 shrink-0 flex items-center gap-1"
+                >
+                  <i class="fa-solid fa-rotate-left text-[10px]"></i> Limpar tudo
+                </button>
               </div>
             </div>
           </div>
 
           <!-- resumo do filtro -->
-          <div class="flex items-center justify-between px-1 text-xs opacity-70">
-            <span class="font-medium" x-text="filtrados.length + (filtrados.length === 1 ? ' lançamento encontrado' : ' lançamentos encontrados')"></span>
-            <div class="flex items-center gap-1.5 font-semibold text-sm">
-              <span>Saldo do período:</span>
-              <span class="tabular-nums" :class="totalFiltrado >= 0 ? 'text-success font-bold' : 'text-error font-bold'" x-text="brl(totalFiltrado)"></span>
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-base-200/60 border border-base-300/60 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-base-content/80" x-text="filtrados.length + (filtrados.length === 1 ? ' lançamento' : ' lançamentos')"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+              <span class="opacity-60 font-medium text-xs">Saldo do período:</span>
+              <span class="tabular-nums" :class="totalFiltrado >= 0 ? 'text-success font-extrabold' : 'text-error font-extrabold'" x-text="brl(totalFiltrado)"></span>
             </div>
           </div>
 
@@ -145,9 +239,10 @@
           <div class="space-y-4" x-show="filtrados.length">
             <template x-for="g in grupos" :key="g.data">
               <div class="space-y-1.5">
-                <div class="flex items-center justify-between px-1">
-                  <p class="text-xs font-bold uppercase tracking-wider opacity-60">
-                    <span x-text="weekday(g.data)"></span> · <span x-text="groupDate(g.data)"></span>
+                <div class="flex items-center justify-between px-1.5 pt-1">
+                  <p class="text-xs font-bold text-base-content/75 flex items-center gap-1.5">
+                    <i class="fa-regular fa-calendar text-[11px] opacity-60"></i>
+                    <span x-text="formatGroupHeader(g.data) || g.data"></span>
                   </p>
                   <p class="text-xs font-bold tabular-nums" :class="g.total >= 0 ? 'text-success' : 'text-error'" x-text="brl(g.total)"></p>
                 </div>
@@ -156,44 +251,67 @@
                   <ul class="divide-y divide-base-300/50 overflow-visible">
                     <template x-for="l in g.items" :key="l.id">
                       <li class="flex items-center justify-between gap-3 px-3.5 py-3 hover:bg-base-200/40 transition-colors overflow-visible">
-                        <!-- Lado Esquerdo: Ícone + Info -->
-                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <!-- Lado Esquerdo: Ícone + Info em 3 linhas -->
+                        <div class="flex items-start gap-3 min-w-0 flex-1">
                           <span
-                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs self-center"
                             :style="'background-color:' + catColor(l.categoria_id)"
                           >
-                            <i :class="fa(catIcon(l.categoria_id))" class="text-lg"></i>
+                            <i :class="fa(catIcon(l.categoria_id))" class="text-base"></i>
                           </span>
 
-                          <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-bold" x-text="l.descricao || 'Lançamento'"></p>
-                            <p class="text-xs opacity-60 flex items-center gap-1.5 flex-wrap">
-                              <span x-text="catName(l.categoria_id)"></span>
-                              <span x-show="l.forma_pagamento" x-text="' · ' + l.forma_pagamento"></span>
-                              <span x-show="l.recorrencia" class="badge badge-xs badge-ghost font-medium" x-text="l.recorrencia === 'mensal' ? 'Mensal' : 'Anual'"></span>
-                            </p>
+                          <div class="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
+                            <!-- Linha 1: Título -->
+                            <p class="truncate text-xs sm:text-sm font-extrabold text-base-content" x-text="l.descricao || 'Lançamento'"></p>
+
+                            <!-- Linha 2: Categoria -->
+                            <p class="truncate text-xs opacity-75 font-medium" x-text="catName(l.categoria_id)"></p>
+
+                            <!-- Linha 3: Forma de Pagamento (entre Categoria e Recorrência) -->
+                            <template x-if="l.forma_pagamento">
+                              <p class="truncate text-[11px] opacity-50 flex items-center gap-1 font-normal">
+                                <i class="fa-solid fa-credit-card text-[9px] opacity-70"></i>
+                                <span x-text="l.forma_pagamento"></span>
+                              </p>
+                            </template>
+
+                            <!-- Linha 4: Recorrência (se houver) -->
+                            <template x-if="l.recorrencia">
+                              <div class="pt-0.5">
+                                <span class="badge badge-xs badge-ghost text-[10px] font-semibold px-1.5 py-0.5" x-text="l.recorrencia === 'mensal' ? 'Mensal' : 'Anual'"></span>
+                              </div>
+                            </template>
                           </div>
                         </div>
 
-                        <!-- Lado Direito: Valor + Botão + Menu -->
+                        <!-- Lado Direito: Valor + Pill de Status + Menu -->
                         <div class="flex shrink-0 items-center gap-2">
-                          <div class="flex flex-col items-end gap-0.5 text-right">
+                          <div class="flex flex-col items-end gap-1 text-right">
+                            <!-- Linha 1: Valor -->
                             <p
-                              class="text-sm font-bold tabular-nums"
+                              class="text-xs sm:text-sm font-black tabular-nums"
                               :class="l.tipo === 'receita' ? 'text-success' : 'text-error'"
                               x-text="(l.tipo === 'receita' ? '+' : '−') + ' ' + brl(l.valor)"
                             ></p>
+
+                            <!-- Linha 2: Tipo / Status -->
                             <button
-                              class="btn btn-xs gap-1"
-                              :class="l.pago ? 'btn-success btn-outline' : (l.tipo === 'receita' ? 'btn-primary' : 'btn-error')"
-                              @click="togglePago(l)"
+                              type="button"
+                              class="badge badge-xs py-1.5 px-2 font-bold text-[10px] gap-1 cursor-pointer transition-all border"
+                              :class="l.pago 
+                                ? 'bg-success/10 text-success border-success/30 hover:bg-success/20' 
+                                : (l.tipo === 'receita' 
+                                    ? 'bg-primary/10 text-primary border-primary/30 hover:bg-primary/20' 
+                                    : 'bg-error/10 text-error border-error/30 hover:bg-error/20')"
+                              @click.stop="togglePago(l)"
+                              :title="l.pago ? 'Clique para marcar como pendente' : 'Clique para marcar como pago'"
                             >
-                              <i :class="fa(l.pago ? 'CircleCheckBig' : (l.tipo === 'receita' ? 'HandCoins' : 'Hand'))" class="text-xs"></i>
+                              <i :class="l.pago ? 'fa-solid fa-check text-[9px]' : (l.tipo === 'receita' ? 'fa-solid fa-arrow-down text-[9px]' : 'fa-solid fa-clock text-[9px]')"></i>
                               <span x-text="l.pago ? (l.tipo === 'receita' ? 'Recebido' : 'Pago') : (l.tipo === 'receita' ? 'Receber' : 'Pagar')"></span>
                             </button>
                           </div>
 
-                          <!-- Menu de Ações (alinhado na extrema direita) -->
+                          <!-- Menu de Ações (3 pontos) -->
                           <div
                             class="dropdown dropdown-end shrink-0"
                             :class="{ 'dropdown-open': menuAbertoId === l.id }"
@@ -202,11 +320,11 @@
                             <button
                               type="button"
                               tabindex="0"
-                              class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100"
+                              class="btn btn-ghost btn-xs btn-circle opacity-50 hover:opacity-100"
                               @click.stop="toggleMenu(l.id)"
                               aria-label="Ações"
                             >
-                              <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
+                              <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
                             </button>
                             <ul tabindex="0" class="menu dropdown-content z-50 w-44 rounded-box bg-base-200 p-1.5 shadow-2xl border border-base-300">
                               <li>

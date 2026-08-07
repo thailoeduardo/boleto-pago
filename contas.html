@@ -37,27 +37,42 @@
       <main
         id="view"
         x-cloak
-        class="mx-auto min-h-screen max-w-5xl px-4 pb-32 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-36 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
         x-data="page"
       >
         <section class="space-y-4">
           <!-- cabeçalho -->
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-bold lg:text-2xl">Contas e Boletos</h2>
               <p class="text-sm opacity-60">
                 Cadastre contas recorrentes e os lançamentos são gerados automaticamente
               </p>
             </div>
-            <button class="btn btn-primary btn-sm" @click="novo()">
-              <i     class="fa-solid fa-plus text-base"></i> Nova conta
+            <button class="btn btn-primary btn-sm w-full sm:w-auto font-semibold gap-2 shadow-xs" @click="novo()">
+              <i class="fa-solid fa-plus text-sm"></i>
+              Nova conta
             </button>
           </div>
 
-          <!-- filtro -->
-          <div class="tabs tabs-boxed tabs-sm w-fit">
-            <button class="tab" :class="filtroAtivas && 'tab-active'" @click="filtroAtivas = true">Ativas</button>
-            <button class="tab" :class="!filtroAtivas && 'tab-active'" @click="filtroAtivas = false">Todas</button>
+          <!-- filtro (distribuído igualmente no mobile) -->
+          <div class="grid grid-cols-2 gap-1 bg-base-200/80 p-1 rounded-xl text-xs font-semibold w-full sm:w-48">
+            <button
+              type="button"
+              @click="filtroAtivas = true"
+              class="py-1.5 px-2 rounded-lg transition-all text-center"
+              :class="filtroAtivas ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              Ativas
+            </button>
+            <button
+              type="button"
+              @click="filtroAtivas = false"
+              class="py-1.5 px-2 rounded-lg transition-all text-center"
+              :class="!filtroAtivas ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              Todas
+            </button>
           </div>
 
           <!-- estado vazio -->
@@ -72,51 +87,74 @@
           <!-- lista -->
           <div class="space-y-3" x-show="visiveis.length">
             <template x-for="c in visiveis" :key="c.id">
-              <div class="card border border-base-300 bg-base-100 shadow-sm" :class="{ 'opacity-60': !c.ativa }">
-                <div class="card-body gap-3 p-4">
-                  <div class="flex items-center gap-3">
-                    <span
-                      class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-                      :style="'background-color:' + catColor(c.categoria_id)"
-                    >
-                      <i  :class="fa(catIcon(c.categoria_id))"  class="text-xl"></i>
-                    </span>
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm font-bold" x-text="c.nome"></p>
-                      <p class="text-[11px] opacity-60">
-                        Todo dia <span class="font-semibold" x-text="c.dia_vencimento"></span> · <span x-text="catName(c.categoria_id)"></span>
-                      </p>
+              <div class="card border border-base-300 bg-base-100 shadow-sm transition-all hover:shadow-md" :class="{ 'opacity-60 bg-base-200/40': !c.ativa }">
+                <div class="card-body gap-3 p-3.5 sm:p-4">
+                  <!-- Cabeçalho do Card: Ícone + Título + Status & Ações -->
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <!-- Esquerda: Ícone + Nome da Conta -->
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                      <span
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                        :style="'background-color:' + catColor(c.categoria_id)"
+                      >
+                        <i :class="fa(catIcon(c.categoria_id))" class="text-xl"></i>
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <h4 class="truncate text-sm sm:text-base font-extrabold text-base-content" x-text="c.nome"></h4>
+                        <p class="text-xs opacity-60 flex items-center gap-1 truncate">
+                          <span>Todo dia <strong class="font-bold" x-text="c.dia_vencimento"></strong></span>
+                          <span>·</span>
+                          <span x-text="catName(c.categoria_id)"></span>
+                          <span x-show="c.forma_pagamento" x-text="'· ' + c.forma_pagamento"></span>
+                        </p>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                      <span class="badge" :class="statusConta(c).cls" x-text="statusConta(c).label"></span>
-                      <input
-                        type="checkbox"
-                        class="toggle toggle-sm toggle-success"
-                        :checked="c.ativa"
-                        @change="alternarAtiva(c)"
-                        :aria-label="'Ativar/desativar ' + c.nome"
-                      />
-                      <div class="dropdown dropdown-end" @click.stop>
-                        <button tabindex="0" class="btn btn-ghost btn-xs btn-circle opacity-50" aria-label="Ações da conta">
-                          <i     class="fa-solid fa-ellipsis-vertical text-base"></i>
+
+                    <!-- Direita: Status Badge + Toggle Switch + Menu 3 Pontos -->
+                    <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-base-200/60">
+                      <!-- Badge Vence/Status -->
+                      <span class="badge badge-sm font-semibold" :class="statusConta(c).cls" x-text="statusConta(c).label"></span>
+
+                      <!-- Toggle Switch Ativa/Inativa (Unificado para Mobile e Desktop) -->
+                      <label class="flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded-lg bg-base-200/60 hover:bg-base-200 transition-colors">
+                        <span class="text-xs font-bold opacity-70" x-text="c.ativa ? 'Ativa' : 'Inativa'"></span>
+                        <input
+                          type="checkbox"
+                          class="toggle toggle-xs sm:toggle-sm toggle-success"
+                          :checked="c.ativa"
+                          @change="alternarAtiva(c)"
+                          :aria-label="'Ativar/desativar ' + c.nome"
+                        />
+                      </label>
+
+                      <!-- Menu de Ações (3 Pontos) -->
+                      <div class="dropdown dropdown-end shrink-0" @click.stop>
+                        <button
+                          type="button"
+                          tabindex="0"
+                          class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100"
+                          aria-label="Ações da conta"
+                        >
+                          <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
                         </button>
-                        <ul tabindex="0" class="menu dropdown-content z-20 w-48 rounded-box bg-base-200 p-1 shadow-lg">
-                          <li><a @click="abrir(c)"><i     class="fa-solid fa-pen text-base"></i> Editar</a></li>
-                          <li><a @click="regenerar(c)"><i     class="fa-solid fa-rotate text-base"></i> Gerar lançamentos</a></li>
-                          <li><a class="text-error" @click="excluir(c)"><i     class="fa-solid fa-trash text-base"></i> Excluir</a></li>
+                        <ul tabindex="0" class="menu dropdown-content z-50 w-48 rounded-box bg-base-200 p-1.5 shadow-2xl border border-base-300">
+                          <li><a @click="abrir(c)" class="py-2 text-xs font-medium"><i class="fa-solid fa-pen text-xs"></i> Editar</a></li>
+                          <li><a @click="regenerar(c)" class="py-2 text-xs font-medium"><i class="fa-solid fa-rotate text-xs"></i> Gerar lançamentos</a></li>
+                          <li><a class="text-error py-2 text-xs font-medium" @click="excluir(c)"><i class="fa-solid fa-trash text-xs"></i> Excluir</a></li>
                         </ul>
                       </div>
                     </div>
                   </div>
 
-                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-base-200/60 px-3 py-2">
+                  <!-- Caixa do Valor Mensal e Próximo Vencimento -->
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-base-200/50 p-3">
                     <div>
-                      <p class="text-xs opacity-60">Valor mensal</p>
-                      <p class="text-base font-bold tabular-nums" x-text="brl(c.valor)"></p>
+                      <p class="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Valor mensal</p>
+                      <p class="text-base sm:text-lg font-black tabular-nums text-base-content" x-text="brl(c.valor)"></p>
                     </div>
-                    <div class="text-right">
-                      <p class="text-xs opacity-60" x-text="geradosCount(c) + ' lançamentos gerados'"></p>
-                      <p class="text-xs font-semibold">
+                    <div class="text-left sm:text-right border-t sm:border-t-0 border-base-300/40 pt-1.5 sm:pt-0">
+                      <p class="text-xs opacity-60 font-medium" x-text="geradosCount(c) + ' lançamentos gerados'"></p>
+                      <p class="text-xs font-bold">
                         <template x-if="proximoLancamento(c)">
                           <span>
                             Próx.: <span class="tabular-nums" x-text="brl(proximoLancamento(c).valor)"></span>
@@ -124,17 +162,28 @@
                           </span>
                         </template>
                         <template x-if="!proximoLancamento(c)">
-                          <span class="opacity-50">Sem vencimentos</span>
+                          <span class="opacity-50">Sem vencimentos futuros</span>
                         </template>
                       </p>
                     </div>
                   </div>
 
-                  <!-- linha digitável -->
+                  <!-- Linha digitável / Código de Barras com botão de copiar -->
                   <template x-if="c.linha_digitavel">
-                    <div class="flex items-center gap-2 rounded-lg border border-dashed border-base-300 px-3 py-1.5">
-                      <i     class="fa-solid fa-barcode text-base shrink-0 opacity-50"></i>
-                      <p class="truncate font-mono text-[11px] opacity-70" x-text="c.linha_digitavel"></p>
+                    <div class="flex items-center justify-between gap-2 rounded-lg border border-dashed border-base-300 px-3 py-1.5 bg-base-100">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <i class="fa-solid fa-barcode text-sm shrink-0 opacity-50"></i>
+                        <p class="truncate font-mono text-[11px] opacity-80" x-text="c.linha_digitavel"></p>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs text-primary font-semibold shrink-0 gap-1"
+                        @click="navigator.clipboard.writeText(c.linha_digitavel); $store.ui.pushToast('Código de barras copiado!', 'success')"
+                        title="Copiar código de barras"
+                      >
+                        <i class="fa-solid fa-copy text-[10px]"></i>
+                        <span class="hidden xs:inline">Copiar</span>
+                      </button>
                     </div>
                   </template>
                 </div>

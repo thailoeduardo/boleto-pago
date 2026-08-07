@@ -182,7 +182,9 @@ function dashboardPage() {
       for (const l of this.L) {
         if (l.tipo !== 'despesa' || monthKeyOf(l.data) !== this.mes) continue;
         const key = l.categoria_id || 'sem';
-        const cur = totals.get(key) || { valor: 0, nome: 'Sem categoria', cor: '#94a3b8' };
+        const nome = key === 'sem' ? 'Sem categoria' : $.catName(key);
+        const cor = key === 'sem' ? '#94a3b8' : $.catColor(key);
+        const cur = totals.get(key) || { valor: 0, nome, cor };
         cur.valor += l.valor;
         totals.set(key, cur);
       }

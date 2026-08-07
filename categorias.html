@@ -42,13 +42,13 @@
       >
         <section class="space-y-4">
           <!-- cabeçalho -->
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-bold lg:text-2xl">Categorias</h2>
               <p class="text-sm opacity-60">Organize seus gastos e defina orçamentos mensais</p>
             </div>
-            <button class="btn btn-primary btn-sm" @click="novo()">
-              <i     class="fa-solid fa-plus text-base"></i> Nova categoria
+            <button class="btn btn-primary btn-sm w-full sm:w-auto font-semibold gap-2 shadow-xs" @click="novo()">
+              <i class="fa-solid fa-plus text-sm"></i> Nova categoria
             </button>
           </div>
 
@@ -57,7 +57,7 @@
             <div class="card-body gap-2 p-4">
               <div class="flex items-center justify-between text-sm">
                 <p class="flex items-center gap-1.5 font-semibold">
-                  <i     class="fa-solid fa-piggy-bank text-base"></i>
+                  <i class="fa-solid fa-piggy-bank text-base text-primary"></i>
                   Orçamento do mês
                 </p>
                 <p class="tabular-nums">
@@ -75,11 +75,34 @@
             </div>
           </div>
 
-          <!-- filtro tipo -->
-          <div class="tabs tabs-boxed tabs-sm w-fit">
-            <button class="tab" :class="filtroTipo === 'todas' && 'tab-active'" @click="filtroTipo = 'todas'">Todas</button>
-            <button class="tab" :class="filtroTipo === 'despesa' && 'tab-active'" @click="filtroTipo = 'despesa'">Despesas</button>
-            <button class="tab" :class="filtroTipo === 'receita' && 'tab-active'" @click="filtroTipo = 'receita'">Receitas</button>
+          <!-- filtro tipo (distribuído igualmente no mobile) -->
+          <div class="grid grid-cols-3 gap-1 bg-base-200/80 p-1 rounded-xl text-xs font-semibold w-full sm:w-64">
+            <button
+              type="button"
+              @click="filtroTipo = 'todas'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center"
+              :class="filtroTipo === 'todas' ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              Todas
+            </button>
+            <button
+              type="button"
+              @click="filtroTipo = 'despesa'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+              :class="filtroTipo === 'despesa' ? 'bg-error/15 text-error font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              <span class="h-2 w-2 rounded-full bg-error shrink-0"></span>
+              Despesas
+            </button>
+            <button
+              type="button"
+              @click="filtroTipo = 'receita'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+              :class="filtroTipo === 'receita' ? 'bg-success/15 text-success font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              <span class="h-2 w-2 rounded-full bg-success shrink-0"></span>
+              Receitas
+            </button>
           </div>
 
           <!-- grade -->
@@ -128,80 +151,130 @@
 
           <!-- ===================== MODAL: categoria ===================== -->
           <dialog id="modal-categoria" @click.self="fechar()" class="modal">
-            <div class="modal-box max-w-md">
-              <form @submit.prevent="salvar()">
-                <div class="flex items-center justify-between">
-                  <h3 class="text-lg font-bold" x-text="formTitulo"></h3>
-                  <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="fechar()" aria-label="Fechar">
-                    <i     class="fa-solid fa-xmark text-base"></i>
+            <div class="modal-box max-w-lg p-5">
+              <form @submit.prevent="salvar()" class="space-y-4">
+                <!-- Cabeçalho -->
+                <div class="flex items-center justify-between border-b border-base-300/60 pb-3">
+                  <h3 class="text-lg font-extrabold text-base-content" x-text="formTitulo"></h3>
+                  <button type="button" class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" @click="fechar()" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark text-base"></i>
                   </button>
                 </div>
 
-                <div class="mt-4 flex items-center gap-3">
+                <!-- Preview Vivo da Categoria -->
+                <div class="flex items-center gap-3 rounded-2xl bg-base-200/50 p-3 border border-base-300/50">
                   <span
-                    class="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-sm transition-colors"
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-md transition-colors"
                     :style="'background-color:' + form.cor"
                   >
-                    <i  :class="fa(form.icone)"  class="text-2xl"></i>
+                    <i :class="fa(form.icone)" class="text-2xl"></i>
                   </span>
-                  <label class="form-control flex-1">
-                    <span class="label"><span class="label-text font-semibold">Nome</span></span>
-                    <input
-                      type="text"
-                      x-model="form.nome"
-                      class="input input-bordered"
-                      placeholder="Ex.: Pets, Casa…"
-                      autocomplete="off"
-                    />
-                  </label>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-base font-extrabold text-base-content" x-text="form.nome || 'Nome da categoria'"></p>
+                    <div class="flex items-center gap-2 mt-0.5">
+                      <span class="badge badge-xs font-semibold" :class="form.tipo === 'despesa' ? 'badge-error' : 'badge-success'" x-text="form.tipo === 'despesa' ? 'Despesa' : 'Receita'"></span>
+                      <template x-if="form.tipo === 'despesa' && form.orcamentoStr">
+                        <span class="text-xs opacity-60 font-medium" x-text="'Orçamento: R$ ' + form.orcamentoStr + '/mês'"></span>
+                      </template>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="mt-3 grid grid-cols-2 gap-3">
-                  <label class="form-control">
-                    <span class="label"><span class="label-text font-semibold">Tipo</span></span>
-                    <select x-model="form.tipo" class="select select-bordered">
-                      <option value="despesa">Despesa</option>
-                      <option value="receita">Receita</option>
-                    </select>
-                  </label>
-                  <label class="form-control">
-                    <span class="label"><span class="label-text font-semibold">Orçamento mensal (R$)</span></span>
+                <!-- Tipo: Segmented Toggle (Despesa | Receita) -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Tipo de categoria</label>
+                  <div class="grid grid-cols-2 gap-1.5 bg-base-200/80 p-1 rounded-xl text-xs font-semibold">
+                    <button
+                      type="button"
+                      @click="form.tipo = 'despesa'"
+                      class="py-2 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-2"
+                      :class="form.tipo === 'despesa' ? 'bg-error text-error-content font-extrabold shadow-sm' : 'opacity-60 hover:opacity-100'"
+                    >
+                      <i class="fa-solid fa-circle-arrow-down text-sm"></i>
+                      Despesa
+                    </button>
+                    <button
+                      type="button"
+                      @click="form.tipo = 'receita'"
+                      class="py-2 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-2"
+                      :class="form.tipo === 'receita' ? 'bg-success text-success-content font-extrabold shadow-sm' : 'opacity-60 hover:opacity-100'"
+                    >
+                      <i class="fa-solid fa-circle-arrow-up text-sm"></i>
+                      Receita
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Nome da Categoria -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Nome</label>
+                  <input
+                    type="text"
+                    x-model="form.nome"
+                    class="input input-bordered w-full text-sm font-semibold"
+                    placeholder="Ex.: Alimentação, Pets, Moradia…"
+                    autocomplete="off"
+                    required
+                  />
+                </div>
+
+                <!-- Orçamento Mensal (Apenas se for Despesa) -->
+                <template x-if="form.tipo === 'despesa'">
+                  <div class="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="block text-xs font-extrabold text-base-content flex items-center gap-1.5">
+                        <i class="fa-solid fa-piggy-bank text-primary text-sm"></i>
+                        Orçamento mensal (R$)
+                      </label>
+                      <span class="badge badge-ghost text-[10px] font-semibold opacity-60">Opcional</span>
+                    </div>
+
                     <input
                       type="text"
                       inputmode="decimal"
                       x-model="form.orcamentoStr"
-                      class="input input-bordered tabular-nums"
-                      placeholder="Opcional"
+                      class="input input-bordered w-full text-sm font-bold tabular-nums"
+                      placeholder="Ex.: 500,00"
                       autocomplete="off"
                     />
-                  </label>
-                </div>
 
-                <div class="mt-3">
-                  <span class="label pb-1"><span class="label-text font-semibold">Ícone</span></span>
-                  <div class="grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-lg border border-base-300 p-2">
+                    <!-- Explicação amigável em linguagem simples -->
+                    <div class="flex items-start gap-2 pt-0.5 text-xs text-base-content/80">
+                      <i class="fa-solid fa-circle-info text-primary text-xs shrink-0 mt-0.5"></i>
+                      <p class="leading-relaxed text-[11px]">
+                        <strong>Como funciona?</strong> Digite o <u>valor máximo</u> que você pretende gastar no mês nesta categoria. O app acompanhará os seus lançamentos e avisará se você chegar perto ou estourar esse limite!
+                      </p>
+                    </div>
+                  </div>
+                </template>
+
+                <!-- Seleção de Ícone -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Ícone</label>
+                  <div class="grid max-h-36 grid-cols-7 sm:grid-cols-8 gap-1.5 overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2">
                     <template x-for="ic in ICONES" :key="ic">
                       <button
                         type="button"
-                        class="flex h-9 w-9 items-center justify-center rounded-lg"
-                        :class="form.icone === ic ? 'bg-primary text-primary-content' : 'opacity-60 hover:opacity-100'"
+                        class="flex h-9 w-9 items-center justify-center rounded-lg transition-all"
+                        :class="form.icone === ic ? 'bg-primary text-primary-content font-bold shadow-sm scale-105' : 'opacity-60 hover:opacity-100 hover:bg-base-200'"
                         @click="form.icone = ic"
                         :aria-label="'Ícone ' + ic"
                       >
-                        <i  :class="fa(ic)"  class="text-base"></i>
+                        <i :class="fa(ic)" class="text-base"></i>
                       </button>
                     </template>
                   </div>
                 </div>
 
-                <div class="mt-3">
-                  <span class="label pb-1"><span class="label-text font-semibold">Cor</span></span>
-                  <div class="flex flex-wrap gap-2">
+                <!-- Seleção de Cor -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Cor da Categoria</label>
+                  <div class="flex flex-wrap gap-2.5">
                     <template x-for="cor in CORES" :key="cor">
                       <button
                         type="button"
-                        class="h-8 w-8 rounded-full transition-transform"
-                        :class="form.cor === cor ? 'ring-2 ring-offset-2 ring-base-content scale-110' : 'hover:scale-110'"
+                        class="h-8 w-8 rounded-full transition-transform border border-black/10"
+                        :class="form.cor === cor ? 'ring-2 ring-offset-2 ring-primary scale-110' : 'hover:scale-110 opacity-90'"
                         :style="'background-color:' + cor"
                         @click="form.cor = cor"
                         :aria-label="'Cor ' + cor"
@@ -210,13 +283,14 @@
                   </div>
                 </div>
 
-                <p x-show="formErro" x-cloak class="alert alert-error mt-3 py-2 text-sm" x-text="formErro"></p>
+                <p x-show="formErro" x-cloak class="alert alert-error py-2 text-sm" x-text="formErro"></p>
 
-                <div class="modal-action">
-                  <button type="button" class="btn btn-ghost" @click="fechar()">Cancelar</button>
-                  <button type="submit" class="btn btn-primary" :disabled="!podeSalvar">
+                <!-- Ações do Modal -->
+                <div class="modal-action pt-2">
+                  <button type="button" class="btn btn-ghost btn-sm" @click="fechar()">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm min-w-28 font-bold" :disabled="!podeSalvar">
                     <span x-show="formSalvando" x-cloak class="loading loading-spinner loading-sm"></span>
-                    <span x-text="form.id ? 'Salvar' : 'Criar'"></span>
+                    <span x-text="form.id ? 'Salvar alterações' : 'Criar categoria'"></span>
                   </button>
                 </div>
               </form>

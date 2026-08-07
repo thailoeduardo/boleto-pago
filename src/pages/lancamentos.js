@@ -115,18 +115,88 @@ function lancamentosPage() {
       return formatMonthBR(this.filtroMes);
     },
 
+    get eMesAtual() {
+      return this.filtroMes === currentMonthKey();
+    },
+
+    get temFiltroAtivo() {
+      return (
+        this.filtroTipo !== 'todos' ||
+        this.filtroCategoria !== 'todas' ||
+        this.busca.trim() !== '' ||
+        !this.filtroMesAtivo
+      );
+    },
+
+    limparFiltros() {
+      this.filtroTipo = 'todos';
+      this.filtroCategoria = 'todas';
+      this.busca = '';
+      this.filtroMesAtivo = true;
+      this.filtroMes = currentMonthKey();
+    },
+
+    irParaMesAtual() {
+      this.filtroMes = currentMonthKey();
+      this.filtroMesAtivo = true;
+    },
+
+    abrirSeletorMes(e) {
+      const parent = e?.currentTarget?.closest('.join') || e?.currentTarget?.parentElement;
+      const input = parent?.querySelector('input[type="month"]');
+      if (input) {
+        if (typeof input.showPicker === 'function') {
+          try {
+            input.showPicker();
+          } catch {
+            input.focus();
+            input.click();
+          }
+        } else {
+          input.focus();
+          input.click();
+        }
+      }
+    },
+
+    get totalReceitasFiltrado() {
+      return this.filtrados
+        .filter((l) => l.tipo === 'receita')
+        .reduce((s, l) => s + l.valor, 0);
+    },
+
+    get totalDespesasFiltrado() {
+      return this.filtrados
+        .filter((l) => l.tipo === 'despesa')
+        .reduce((s, l) => s + l.valor, 0);
+    },
+
     /* ------------------------------ helpers ------------------------------ */
     brl(v) {
       return centsToBRL(v);
     },
-    groupDate(iso) {
-      return iso === todayISO()
-        ? 'Hoje'
-        : formatDateBRShort(iso) + ' · ' + formatDateBR(iso).slice(0, 5);
-    },
-    weekday(iso) {
-      const d = new Date(iso + 'T12:00:00');
-      return d.toLocaleDateString('pt-BR', { weekday: 'long' });
+    formatGroupHeader(iso) {
+      if (!iso) return '—';
+      try {
+        const cleanIso = String(iso).slice(0, 10);
+        const parts = cleanIso.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return String(iso);
+        const [y, m, d] = parts;
+        const dateBR = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+
+        if (cleanIso === todayISO()) {
+          return `Hoje, ${dateBR}`;
+        }
+
+        const dateObj = new Date(`${cleanIso}T12:00:00`);
+        const rawWeekday = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
+        const capitalizedWeekday = rawWeekday.charAt(0).toUpperCase() + rawWeekday.slice(1);
+
+        return `${capitalizedWeekday}, ${dateBR}`;
+      } catch (err) {
+        console.error('Erro ao formatar data do grupo:', err);
+        return String(iso);
+      }
     },
     catName(id) {
       return this.$store.data.catName(id);

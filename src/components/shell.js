@@ -7,8 +7,15 @@ import { localdb } from '../db/localdb.js';
 
 Alpine.data('shell', () => ({
   navItems: NAV_ITEMS,
-  // bottom nav (mobile) sem a página de Categorias
-  navBottom: NAV_ITEMS.filter((i) => i.href !== '/categorias.html'),
+  // bottom nav (mobile rodapé)
+  navBottom: [
+    { href: '/', label: 'Início', icon: 'LayoutDashboard' },
+    { href: '/lancamentos.html', label: 'Lançamentos', icon: 'ArrowLeftRight' },
+    { href: '/categorias.html', label: 'Categorias', icon: 'Tags' },
+    { href: '/contas.html', label: 'Boletos', icon: 'Receipt' },
+    { href: '/relatorios.html', label: 'Relatórios', icon: 'BarChart3' },
+    { href: '/configuracoes.html', label: 'Ajustes', icon: 'Settings' },
+  ],
 
   get user() {
     return this.$store.auth.user;

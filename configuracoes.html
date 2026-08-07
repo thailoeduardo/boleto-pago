@@ -85,33 +85,40 @@
           <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body gap-3">
               <h3 class="flex items-center gap-2 text-sm font-bold">
-                <i     class="fa-solid fa-mobile-screen text-base"></i> Instalar o app
+                <i class="fa-solid fa-mobile-screen text-base"></i> Instalar o app
               </h3>
+
               <template x-if="instalado">
-                <p class="alert alert-success py-2 text-sm">
-                  <i     class="fa-solid fa-circle-check text-base"></i> App instalado e pronto para uso offline!
+                <p class="alert alert-success py-2 text-sm font-medium">
+                  <i class="fa-solid fa-circle-check text-base"></i> App instalado e pronto para uso offline!
                 </p>
               </template>
-              <template x-if="!instalado && instalavel">
-                <button class="btn btn-primary btn-sm" @click="instalar()">
-                  <i     class="fa-solid fa-download text-base"></i> Instalar agora
-                </button>
-              </template>
-              <template x-if="!instalado && !instalavel && ehIos">
-                <div class="text-sm">
-                  <p class="opacity-70">No iPhone/iPad:</p>
-                  <ol class="mt-1 list-inside list-decimal text-xs opacity-60">
-                    <li>Toque no botão <span class="font-semibold">Compartilhar</span> (⬆️) no Safari</li>
-                    <li>Escolha <span class="font-semibold">Adicionar à Tela de Início</span></li>
-                    <li>Abra o Boleto Pago pelo ícone criado</li>
-                  </ol>
+
+              <template x-if="!instalado">
+                <div class="space-y-3">
+                  <button class="btn btn-primary btn-sm w-full sm:w-auto font-bold gap-2 shadow-xs" @click="instalar()">
+                    <i class="fa-solid fa-download text-base"></i> Instalar aplicativo
+                  </button>
+
+                  <template x-if="ehIos">
+                    <div class="text-sm rounded-xl bg-base-200/50 p-3">
+                      <p class="font-semibold text-xs opacity-80">No iPhone/iPad:</p>
+                      <ol class="mt-1 list-inside list-decimal text-xs opacity-70 space-y-0.5">
+                        <li>Toque no botão <span class="font-bold">Compartilhar</span> (⬆️) no Safari</li>
+                        <li>Escolha <span class="font-bold">Adicionar à Tela de Início</span></li>
+                        <li>Abra o Boleto Pago pelo ícone criado</li>
+                      </ol>
+                    </div>
+                  </template>
+
+                  <template x-if="!instalavel && !ehIos">
+                    <p class="text-xs opacity-60">
+                      Se a janela nativa não abrir automaticamente, você também pode usar o menu do navegador (⋮) → <span class="font-semibold">Instalar aplicativo</span>.
+                    </p>
+                  </template>
                 </div>
               </template>
-              <template x-if="!instalado && !instalavel && !ehIos">
-                <p class="text-sm opacity-60">
-                  Use o menu do navegador → <span class="font-semibold">Instalar aplicativo</span> para instalar.
-                </p>
-              </template>
+
               <p class="text-[11px] opacity-50">
                 Com o app instalado, o service worker mantém tudo funcionando offline.
               </p>
@@ -122,19 +129,21 @@
           <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body gap-3">
               <h3 class="flex items-center gap-2 text-sm font-bold">
-                <i     class="fa-solid fa-rotate text-base"></i> Sincronização
+                <i class="fa-solid fa-rotate text-base"></i> Sincronização
               </h3>
-              <div class="flex flex-wrap items-center gap-2 text-sm">
-                <span class="badge" :class="online ? 'badge-success' : 'badge-error'">
-                  <i x-show="online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
-                  <i x-show="!online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
-                  <span x-text="online ? ' Online' : ' Offline'"></span>
-                </span>
-                <span x-show="pending > 0" x-cloak class="badge badge-warning" x-text="pending + ' operações aguardando'"></span>
-                <span x-show="!pending" x-cloak class="text-xs opacity-50">Tudo sincronizado</span>
-                <button class="btn btn-sm btn-outline ml-auto" @click="sincronizarAgora()" :disabled="sincronizando">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                  <span class="badge" :class="online ? 'badge-success' : 'badge-error'">
+                    <i x-show="online" x-cloak class="fa-solid fa-wifi text-xs"></i>
+                    <i x-show="!online" x-cloak class="fa-solid fa-wifi text-xs"></i>
+                    <span x-text="online ? ' Online' : ' Offline'"></span>
+                  </span>
+                  <span x-show="pending > 0" x-cloak class="badge badge-warning text-xs" x-text="pending + ' operações aguardando'"></span>
+                  <span x-show="!pending" x-cloak class="text-xs opacity-60">Tudo sincronizado</span>
+                </div>
+                <button class="btn btn-sm btn-outline w-full sm:w-auto" @click="sincronizarAgora()" :disabled="sincronizando">
                   <span x-show="sincronizando" x-cloak class="loading loading-spinner loading-sm"></span>
-                  <i x-show="!sincronizando"     class="fa-solid fa-rotate text-base"></i>
+                  <i x-show="!sincronizando" class="fa-solid fa-rotate text-base"></i>
                   Sincronizar agora
                 </button>
               </div>

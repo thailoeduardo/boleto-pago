@@ -66,30 +66,30 @@
           </div>
 
           <!-- resumo -->
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div class="card border border-base-300 bg-base-100 shadow-sm">
-              <div class="card-body gap-0.5 p-3">
-                <p class="flex items-center gap-1 text-[11px] opacity-70">
-                  <i     class="fa-solid fa-arrow-trend-up text-xs"></i> Receitas
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-arrow-trend-up text-xs text-success"></i> Receitas
                 </p>
-                <p class="text-sm font-bold tabular-nums text-success lg:text-base" x-text="brl(receitas)"></p>
+                <p class="text-sm sm:text-base font-extrabold tabular-nums text-success" x-text="brl(receitas)"></p>
               </div>
             </div>
             <div class="card border border-base-300 bg-base-100 shadow-sm">
-              <div class="card-body gap-0.5 p-3">
-                <p class="flex items-center gap-1 text-[11px] opacity-70">
-                  <i     class="fa-solid fa-arrow-trend-down text-xs"></i> Despesas
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-arrow-trend-down text-xs text-error"></i> Despesas
                 </p>
-                <p class="text-sm font-bold tabular-nums text-error lg:text-base" x-text="brl(despesas)"></p>
+                <p class="text-sm sm:text-base font-extrabold tabular-nums text-error" x-text="brl(despesas)"></p>
               </div>
             </div>
             <div class="card border border-base-300 bg-base-100 shadow-sm">
-              <div class="card-body gap-0.5 p-3">
-                <p class="flex items-center gap-1 text-[11px] opacity-70">
-                  <i     class="fa-solid fa-scale-balanced text-xs"></i> Saldo
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-scale-balanced text-xs text-primary"></i> Saldo
                 </p>
                 <p
-                  class="text-sm font-bold tabular-nums lg:text-base"
+                  class="text-sm sm:text-base font-extrabold tabular-nums"
                   :class="saldoPeriodo >= 0 ? 'text-primary' : 'text-error'"
                   x-text="brl(saldoPeriodo)"
                 ></p>
@@ -151,20 +151,20 @@
           <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body gap-3">
               <h3 class="flex items-center gap-2 text-sm font-bold">
-                <i     class="fa-solid fa-database text-base"></i>
-                Dados
+                <i class="fa-solid fa-database text-base"></i>
+                Dados e Backups
               </h3>
-              <div class="grid grid-cols-2 gap-2">
-                <button class="btn btn-outline btn-sm" @click="exportCSV()">
-                  <i     class="fa-solid fa-file-arrow-down text-base"></i>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button type="button" class="btn btn-outline btn-sm w-full gap-2 font-semibold" @click="exportCSV()">
+                  <i class="fa-solid fa-file-arrow-down text-sm"></i>
                   Exportar mês (CSV)
                 </button>
-                <button class="btn btn-outline btn-sm" @click="exportJSON()">
-                  <i     class="fa-solid fa-download text-base"></i>
-                  Backup (JSON)
+                <button type="button" class="btn btn-outline btn-sm w-full gap-2 font-semibold" @click="exportJSON()">
+                  <i class="fa-solid fa-download text-sm"></i>
+                  Criar backup (JSON)
                 </button>
-                <label class="btn btn-outline btn-sm col-span-2">
-                  <i x-show="!importando"     class="fa-solid fa-upload text-base"></i>
+                <label class="btn btn-outline btn-sm w-full gap-2 font-semibold cursor-pointer">
+                  <i x-show="!importando" class="fa-solid fa-upload text-sm"></i>
                   <span x-show="importando" x-cloak class="loading loading-spinner loading-sm"></span>
                   Importar backup (JSON)
                   <input type="file" accept="application/json,.json" class="hidden" @change="onImport($event)" />

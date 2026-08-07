@@ -1,67 +1,70 @@
 <!-- ============ SHELL GLOBAL (injetado por src/components/shell.js) ============ -->
 <!-- SIDEBAR (desktop) -->
-<aside
-  x-show="user"
-  x-cloak
-  class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-base-300 bg-base-100 lg:flex"
->
-  <div class="flex items-center gap-3 px-5 py-5">
-    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-content shadow-sm">
-      <i     class="fa-solid fa-circle-check text-xl"></i>
-    </div>
-    <div>
-      <p class="text-base font-bold leading-tight">Boleto Pago</p>
-      <p class="text-[11px] opacity-60">Finanças pessoais</p>
-    </div>
-  </div>
-
-  <nav class="menu flex-1 gap-1 px-3 text-sm">
-    <template x-for="item in navItems" :key="item.href">
-      <a
-        :href="item.href"
-        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors"
-        :class="isActive(item.href) ? 'bg-primary/10 font-semibold text-primary' : 'opacity-70 hover:bg-base-200'"
-      >
-        <i  :class="fa(item.icon)"  class="text-xl"></i>
-        <span x-text="item.label"></span>
-      </a>
-    </template>
-  </nav>
-
-  <div class="border-t border-base-300 p-4">
-    <div class="flex items-center gap-3">
-      <div class="avatar placeholder">
-        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-neutral text-sm font-bold text-neutral-content" x-text="initials"></div>
+<!-- SIDEBAR (desktop) -->
+<div class="hidden lg:block">
+  <aside
+    x-show="user"
+    x-cloak
+    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-base-300 bg-base-100"
+  >
+    <div class="flex items-center gap-3 px-5 py-5">
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-content shadow-sm">
+        <i class="fa-solid fa-circle-check text-xl"></i>
       </div>
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold" x-text="user?.email"></p>
-        <p class="flex items-center gap-1 text-[11px] opacity-60">
-          <i x-show="online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
-          <i x-show="!online" x-cloak     class="fa-solid fa-wifi text-xs"></i>
-          <span x-text="online ? 'Online' : 'Offline'"></span>
-          <span x-show="pendingSync > 0" x-cloak class="text-warning" x-text="'· ' + pendingSync + ' pendentes'"></span>
-        </p>
+      <div>
+        <p class="text-base font-bold leading-tight">Boleto Pago</p>
+        <p class="text-[11px] opacity-60">Finanças pessoais</p>
       </div>
-      <button class="btn btn-ghost btn-sm btn-circle" @click="signOut()" title="Sair" aria-label="Sair">
-        <i     class="fa-solid fa-right-from-bracket text-base"></i>
-      </button>
     </div>
-  </div>
-</aside>
+
+    <nav class="menu flex-1 gap-1 px-3 text-sm">
+      <template x-for="item in navItems" :key="item.href">
+        <a
+          :href="item.href"
+          class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors"
+          :class="isActive(item.href) ? 'bg-primary/10 font-semibold text-primary' : 'opacity-70 hover:bg-base-200'"
+        >
+          <i :class="fa(item.icon)" class="text-xl"></i>
+          <span x-text="item.label"></span>
+        </a>
+      </template>
+    </nav>
+
+    <div class="border-t border-base-300 p-4">
+      <div class="flex items-center gap-3">
+        <div class="avatar placeholder">
+          <div class="flex h-9 w-9 items-center justify-center rounded-full bg-neutral text-sm font-bold text-neutral-content" x-text="initials"></div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold" x-text="user?.email"></p>
+          <p class="flex items-center gap-1 text-[11px] opacity-60">
+            <i x-show="online" x-cloak class="fa-solid fa-wifi text-xs"></i>
+            <i x-show="!online" x-cloak class="fa-solid fa-wifi text-xs"></i>
+            <span x-text="online ? 'Online' : 'Offline'"></span>
+            <span x-show="pendingSync > 0" x-cloak class="text-warning" x-text="'· ' + pendingSync + ' pendentes'"></span>
+          </p>
+        </div>
+        <button class="btn btn-ghost btn-sm btn-circle" @click="signOut()" title="Sair" aria-label="Sair">
+          <i class="fa-solid fa-right-from-bracket text-base"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+</div>
 
 <!-- HEADER mobile -->
 <header
   x-show="user"
   x-cloak
-  class="sticky top-0 z-30 flex items-center justify-between border-b border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur lg:hidden"
+  class="sticky top-0 z-30 flex items-center justify-between border-b border-base-300 bg-base-100/90 px-4 py-2.5 backdrop-blur lg:hidden shadow-xs"
 >
   <div class="flex items-center gap-2">
-    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-content">
-      <i     class="fa-solid fa-circle-check text-base"></i>
+    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-content shadow-xs">
+      <i class="fa-solid fa-circle-check text-sm"></i>
     </div>
-    <span class="font-bold">Boleto Pago</span>
-    <span x-show="!online" x-cloak class="badge badge-error badge-sm gap-1">
-      <i     class="fa-solid fa-wifi text-xs"></i> offline
+    <span class="font-extrabold text-base tracking-tight">Boleto Pago</span>
+    <span x-show="!online" x-cloak class="badge badge-error badge-xs gap-1 font-semibold">
+      <i class="fa-solid fa-wifi text-[10px]"></i> offline
     </span>
   </div>
   <div class="flex items-center gap-1">
@@ -71,18 +74,31 @@
       :title="isDark ? 'Tema claro' : 'Tema escuro'"
       aria-label="Alternar tema"
     >
-      <i x-show="!isDark" x-cloak     class="fa-solid fa-moon text-base"></i>
-      <i x-show="isDark" x-cloak     class="fa-solid fa-sun text-base"></i>
+      <i x-show="!isDark" x-cloak class="fa-solid fa-moon text-sm"></i>
+      <i x-show="isDark" x-cloak class="fa-solid fa-sun text-sm"></i>
+    </button>
+    <button class="btn btn-ghost btn-sm btn-circle opacity-70" @click="signOut()" title="Sair da conta" aria-label="Sair">
+      <i class="fa-solid fa-right-from-bracket text-sm"></i>
     </button>
   </div>
 </header>
 
-<!-- BOTTOM NAV (mobile) -->
-<nav x-show="user" x-cloak class="btm-nav z-40 pb-safe lg:hidden">
+<!-- BOTTOM NAVBAR (mobile fixo no rodapé) -->
+<nav
+  x-show="user"
+  x-cloak
+  class="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-base-300 bg-base-100/95 backdrop-blur-md px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] lg:hidden shadow-lg"
+>
   <template x-for="item in navBottom" :key="item.href">
-    <a :href="item.href" :class="isActive(item.href) && 'active'" :aria-label="item.label">
-      <i  :class="fa(item.icon)"  class="text-xl"></i>
-      <span class="btm-nav-label" x-text="item.label"></span>
+    <a
+      :href="item.href"
+      class="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-center transition-all duration-150"
+      :class="isActive(item.href) ? 'text-primary font-bold scale-105' : 'opacity-60 hover:opacity-100'"
+    >
+      <div class="relative flex items-center justify-center">
+        <i :class="fa(item.icon)" class="text-lg sm:text-xl"></i>
+      </div>
+      <span class="text-[9px] sm:text-[10px] leading-tight font-medium truncate max-w-[54px]" x-text="item.label"></span>
     </a>
   </template>
 </nav>
@@ -92,10 +108,10 @@
   x-show="user"
   x-cloak
   @click="$store.ui.quickOpen = true"
-  class="btn btn-primary btn-circle fixed bottom-24 right-4 z-40 h-14 w-14 shadow-lg shadow-primary/30 transition-transform active:scale-95 lg:bottom-8 lg:right-8"
+  class="btn btn-primary btn-circle fixed bottom-20 right-4 z-40 h-12 w-12 shadow-xl shadow-primary/30 active:scale-95 lg:bottom-8 lg:right-8 lg:h-14 lg:w-14"
   aria-label="Novo lançamento"
 >
-  <i     class="fa-solid fa-plus text-2xl"></i>
+  <i class="fa-solid fa-plus text-xl lg:text-2xl"></i>
 </button>
 
 <!-- MODAL: entrada rápida -->

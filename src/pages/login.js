@@ -7,6 +7,7 @@ function loginPage() {
     mode: 'entrar', // 'entrar' | 'criar'
     email: '',
     senha: '',
+    mostrarSenha: false,
     erro: '',
     loading: false,
 

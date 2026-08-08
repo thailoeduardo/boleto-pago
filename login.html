@@ -68,18 +68,29 @@
                 />
               </label>
 
-              <label class="form-control w-full">
+              <div class="form-control w-full">
                 <span class="label"><span class="label-text font-semibold">Senha</span></span>
-                <input
-                  type="password"
-                  x-model="senha"
-                  class="input input-bordered w-full"
-                  placeholder="••••••••"
-                  autocomplete="current-password"
-                  minlength="6"
-                  required
-                />
-              </label>
+                <div class="relative flex items-center">
+                  <input
+                    :type="mostrarSenha ? 'text' : 'password'"
+                    x-model="senha"
+                    class="input input-bordered w-full pr-10"
+                    placeholder="••••••••"
+                    :autocomplete="mode === 'entrar' ? 'current-password' : 'new-password'"
+                    minlength="6"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle absolute right-2 opacity-60 hover:opacity-100"
+                    @click="mostrarSenha = !mostrarSenha"
+                    :title="mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'"
+                    aria-label="Alternar visibilidade da senha"
+                  >
+                    <i :class="mostrarSenha ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" class="text-sm"></i>
+                  </button>
+                </div>
+              </div>
 
               <p x-show="erro" x-cloak class="alert alert-error py-2 text-sm" x-text="erro"></p>
 

@@ -1,12 +1,13 @@
 // Camada de persistência local (localStorage) — cache offline + fila de sincronização.
 // Substituiu o IndexedDB: mesma API, porém síncrona e sem versionamento.
 const KEY = 'bp_local';
-const TABLES = ['categorias', 'lancamentos', 'contas_recorrentes'];
+const TABLES = ['categorias', 'lancamentos', 'contas_recorrentes', 'participantes'];
 
 const emptyState = () => ({
   categorias: [],
   lancamentos: [],
   contas_recorrentes: [],
+  participantes: [],
   queue: [],
   meta: {},
 });

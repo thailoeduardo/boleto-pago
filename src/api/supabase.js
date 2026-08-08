@@ -21,4 +21,7 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
+export const SUPABASE_URL = url;
+export const SUPABASE_ANON_KEY = anonKey;
+
 export const STORAGE_BUCKET = 'comprovantes';

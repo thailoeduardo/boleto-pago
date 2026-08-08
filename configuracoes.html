@@ -150,6 +150,238 @@
             </div>
           </div>
 
+          <!-- participantes do orçamento -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-4 p-4 sm:p-6">
+              <div>
+                <h3 class="flex items-center gap-2 text-base font-extrabold text-base-content">
+                  <i class="fa-solid fa-users text-lg text-primary"></i> Participantes do Orçamento
+                </h3>
+                <p class="text-xs opacity-70 mt-1 leading-relaxed">
+                  Adicione pessoas para compartilharem o acesso a este orçamento com suas próprias credenciais de e-mail e senha.
+                </p>
+              </div>
+
+              <!-- Formulário de adição de participante com ícone de e-mail (apenas para o Dono) -->
+              <form x-show="!isParticipantSession" @submit.prevent="adicionarParticipante()" class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                  <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-base-content/40">
+                    <i class="fa-solid fa-envelope text-sm"></i>
+                  </span>
+                  <input
+                    type="email"
+                    x-model="novoEmail"
+                    placeholder="E-mail do novo participante"
+                    class="input input-bordered w-full pl-10 text-sm font-medium"
+                    autocomplete="off"
+                    required
+                  />
+                </div>
+                <button type="submit" class="btn btn-primary w-full sm:w-auto font-bold gap-2 shadow-xs" :disabled="adicionandoPart">
+                  <span x-show="adicionandoPart" x-cloak class="loading loading-spinner loading-xs"></span>
+                  <i x-show="!adicionandoPart" class="fa-solid fa-user-plus text-sm"></i>
+                  Adicionar participante
+                </button>
+              </form>
+
+              <!-- Banner de credenciais geradas após criar -->
+              <template x-if="partRecemCriado">
+                <div class="rounded-2xl border border-success/30 bg-success/10 p-4 space-y-3 shadow-xs">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2 text-success font-extrabold text-sm">
+                      <i class="fa-solid fa-circle-check text-base"></i>
+                      <span>Participante adicionado com sucesso!</span>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" @click="partRecemCriado = null">
+                      <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                  </div>
+                  
+                  <div class="text-xs space-y-2 opacity-95">
+                    <p class="flex items-center gap-2 font-medium">
+                      <span class="opacity-70">📧 E-mail:</span>
+                      <strong class="font-bold text-base-content" x-text="partRecemCriado.email"></strong>
+                    </p>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="opacity-70">🔑 Senha gerada:</span>
+                      <div class="flex items-center gap-2 font-mono font-bold bg-base-100 px-3 py-1.5 rounded-xl border border-base-300 shadow-2xs">
+                        <span x-text="mostrarSenhaBanner ? partRecemCriado.senha : '••••••••••••'"></span>
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs btn-circle opacity-70 hover:opacity-100 ml-0.5"
+                          @click="mostrarSenhaBanner = !mostrarSenhaBanner"
+                          :title="mostrarSenhaBanner ? 'Ocultar senha' : 'Mostrar senha'"
+                        >
+                          <i :class="mostrarSenhaBanner ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" class="text-xs"></i>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline btn-success font-bold gap-1.5 shadow-2xs"
+                        @click="copiarCredenciais(partRecemCriado)"
+                      >
+                        <i class="fa-solid fa-copy text-[11px]"></i>
+                        Copiar credenciais
+                      </button>
+                    </div>
+                  </div>
+                  <p class="text-[11px] opacity-60 leading-snug pt-1">
+                    Repasse este e-mail e senha diretamente para o participante acessar o aplicativo.
+                  </p>
+                </div>
+              </template>
+
+              <!-- Lista de Participantes -->
+              <div class="space-y-3 pt-2">
+                <p class="text-xs font-extrabold opacity-70 uppercase tracking-wider">Participantes Ativos</p>
+
+                <!-- Estado Vazio Amigável -->
+                <template x-if="!todosOsMembros.length">
+                  <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-base-300 bg-base-200/30 p-6 text-center">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-200 text-base-content/50 mb-2.5">
+                      <i class="fa-solid fa-users text-xl"></i>
+                    </div>
+                    <p class="text-xs font-bold opacity-80">Nenhum participante cadastrado</p>
+                    <p class="text-[11px] opacity-60 max-w-xs mt-0.5">Adicione o e-mail de um familiar ou parceiro no campo acima para compartilhar este orçamento.</p>
+                  </div>
+                </template>
+
+                <div class="divide-y divide-base-200/80">
+                  <template x-for="p in todosOsMembros" :key="p.id">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="avatar placeholder">
+                          <div
+                            class="flex h-10 w-10 items-center justify-center rounded-xl font-extrabold text-sm shadow-2xs"
+                            :class="p.isOwner ? 'bg-primary text-primary-content' : 'bg-base-200 text-base-content/80'"
+                          >
+                            <i x-show="p.isOwner" class="fa-solid fa-user-shield text-xs"></i>
+                            <span x-show="!p.isOwner" x-text="p.email?.charAt(0).toUpperCase()"></span>
+                          </div>
+                        </div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2">
+                            <p class="truncate text-xs font-extrabold text-base-content" x-text="p.email"></p>
+                            <span x-show="p.email === user?.email" class="badge badge-ghost badge-xs font-bold text-[10px] opacity-70">Você</span>
+                          </div>
+                          <div class="flex items-center gap-2 mt-0.5">
+                            <template x-if="p.isOwner">
+                              <span class="badge badge-primary badge-xs gap-1 font-semibold">
+                                <i class="fa-solid fa-user-shield text-[10px]"></i> Admin
+                              </span>
+                            </template>
+                            <template x-if="!p.isOwner">
+                              <span class="badge badge-success badge-xs gap-1 font-semibold">
+                                <span class="h-1.5 w-1.5 rounded-full bg-white"></span> Membro
+                              </span>
+                            </template>
+                            <span x-show="!p.isOwner && p.created_at" class="text-[10px] opacity-50" x-text="'Adicionado em ' + formatDataPart(p.created_at)"></span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Ações do participante -->
+                      <div x-show="!p.isOwner" class="flex items-center gap-2 self-end sm:self-center">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-xs gap-1.5 font-bold opacity-80 hover:opacity-100 hover:bg-base-200"
+                          @click="abrirAlterarSenha(p)"
+                        >
+                          <i class="fa-solid fa-key text-[11px]"></i>
+                          Alterar senha
+                        </button>
+                        <button
+                          x-show="!user?.isParticipant"
+                          type="button"
+                          class="btn btn-ghost btn-xs text-error gap-1.5 font-bold opacity-80 hover:opacity-100 hover:bg-error/10"
+                          @click="excluirParticipante(p)"
+                        >
+                          <i class="fa-solid fa-user-minus text-[11px]"></i>
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODAL: Alterar Senha de Participante -->
+          <dialog id="modal-senha-part" @click.self="fecharAlterarSenha()" class="modal">
+            <div class="modal-box max-w-sm p-5">
+              <form @submit.prevent="salvarNovaSenha()" class="space-y-4">
+                <div class="flex items-center justify-between border-b border-base-300/60 pb-3">
+                  <h3 class="text-base font-extrabold text-base-content flex items-center gap-2">
+                    <i class="fa-solid fa-key text-primary"></i> Alterar Senha
+                  </h3>
+                  <button type="button" class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" @click="fecharAlterarSenha()">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                  </button>
+                </div>
+
+                <div class="text-xs space-y-1 opacity-80">
+                  <p>Participante: <strong class="font-bold text-base-content" x-text="partEditandoSenha?.email"></strong></p>
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1">Nova Senha</label>
+                    <div class="relative flex items-center">
+                      <input
+                        :type="mostrarNovaSenha ? 'text' : 'password'"
+                        x-model="novaSenha"
+                        class="input input-bordered input-sm w-full font-semibold pr-9"
+                        placeholder="Mínimo 6 caracteres"
+                        required
+                        minlength="6"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-circle absolute right-1.5 opacity-60 hover:opacity-100"
+                        @click="mostrarNovaSenha = !mostrarNovaSenha"
+                        :title="mostrarNovaSenha ? 'Ocultar senha' : 'Mostrar senha'"
+                      >
+                        <i :class="mostrarNovaSenha ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" class="text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1">Confirmar Nova Senha</label>
+                    <div class="relative flex items-center">
+                      <input
+                        :type="mostrarNovaSenha ? 'text' : 'password'"
+                        x-model="confirmaNovaSenha"
+                        class="input input-bordered input-sm w-full font-semibold pr-9"
+                        placeholder="Repita a nova senha"
+                        required
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-circle absolute right-1.5 opacity-60 hover:opacity-100"
+                        @click="mostrarNovaSenha = !mostrarNovaSenha"
+                        :title="mostrarNovaSenha ? 'Ocultar senha' : 'Mostrar senha'"
+                      >
+                        <i :class="mostrarNovaSenha ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" class="text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <p x-show="erroSenha" x-cloak class="alert alert-error py-1.5 text-xs font-semibold" x-text="erroSenha"></p>
+
+                <div class="modal-action pt-2">
+                  <button type="button" class="btn btn-ghost btn-sm" @click="fecharAlterarSenha()">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm font-bold" :disabled="salvandoSenha">
+                    <span x-show="salvandoSenha" x-cloak class="loading loading-spinner loading-xs"></span>
+                    Salvar senha
+                  </button>
+                </div>
+              </form>
+            </div>
+          </dialog>
+
           <!-- conta -->
           <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body gap-3">

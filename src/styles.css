@@ -23,6 +23,104 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Remover outline e shadow no estado active/focus de todos os campos, botões e elementos */
+*:focus,
+*:focus-visible,
+*:focus-within,
+*:active,
+input:focus,
+input:focus-visible,
+input:focus-within,
+input:active,
+select:focus,
+select:focus-visible,
+select:focus-within,
+select:active,
+textarea:focus,
+textarea:focus-visible,
+textarea:focus-within,
+textarea:active,
+button:focus,
+button:focus-visible,
+button:focus-within,
+button:active,
+.input:focus,
+.input:focus-visible,
+.input:focus-within,
+.input:active,
+.select:focus,
+.select:focus-visible,
+.select:focus-within,
+.select:active,
+.textarea:focus,
+.textarea:focus-visible,
+.textarea:focus-within,
+.textarea:active,
+.btn:focus,
+.btn:focus-visible,
+.btn:focus-within,
+.btn:active,
+.join-item:focus,
+.join-item:focus-visible,
+.join-item:active {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Remover outline/linha interna nativa de seletores de data/mês no WebKit/Chrome */
+input::-webkit-datetime-edit,
+input::-webkit-datetime-edit-fields-wrapper,
+input::-webkit-datetime-edit-text,
+input::-webkit-datetime-edit-month-field,
+input::-webkit-datetime-edit-day-field,
+input::-webkit-datetime-edit-year-field {
+  outline: none !important;
+}
+
+/* Oculta o ícone nativo de calendário do WebKit quando overlay em custom inputs */
+.clean-month-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.clean-month-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Limite de altura e barra de rolagem em todos os dropdowns do sistema */
+.dropdown-content.menu {
+  max-height: 12.5rem !important; /* ~200px */
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Garante que a barra lateral desktop (aside) NUNCA apareça em telas mobile */
+@media (max-width: 1023.98px) {
+  aside {
+    display: none !important;
+  }
+}
+
+input, select, textarea, button, a, label {
+  -webkit-tap-highlight-color: transparent;
+}
+
+
 /* Área fixa dos gráficos Chart.js */
 .chart-wrap {
   position: relative;

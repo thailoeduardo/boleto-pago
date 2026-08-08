@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="emerald">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Categorias · Boleto Pago</title>
+    <meta
+      name="description"
+      content="Boleto Pago — controle de finanças pessoais: receitas, despesas e boletos, com suporte offline."
+    />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <style>
+      /* CSS crítico: evita flash de conteúdo sem estilo enquanto o bundle carrega */
+      [x-cloak] {
+        display: none !important;
+      }
+      html {
+        background-color: #f0fdf4;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #0f172a;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-base-100">
+    <div id="shell-root" x-data="shell()"></div>
+
+    <div id="content" class="lg:pl-64">
+      <main
+        id="view"
+        x-cloak
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-32 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        x-data="page"
+      >
+        <section class="space-y-4">
+          <!-- cabeçalho -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold lg:text-2xl">Categorias</h2>
+              <p class="text-sm opacity-60">Organize seus gastos e defina orçamentos mensais</p>
+            </div>
+            <button class="btn btn-primary btn-sm w-full sm:w-auto font-semibold gap-2 shadow-xs" @click="novo()">
+              <i class="fa-solid fa-plus text-sm"></i> Nova categoria
+            </button>
+          </div>
+
+          <!-- resumo orçamentos -->
+          <div x-show="totalOrcado > 0" x-cloak class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-2 p-4">
+              <div class="flex items-center justify-between text-sm">
+                <p class="flex items-center gap-1.5 font-semibold">
+                  <i class="fa-solid fa-piggy-bank text-base text-primary"></i>
+                  Orçamento do mês
+                </p>
+                <p class="tabular-nums">
+                  <span class="font-bold" :class="totalGasto > totalOrcado ? 'text-error' : ''" x-text="brl(totalGasto)"></span>
+                  <span class="opacity-50"> / </span>
+                  <span x-text="brl(totalOrcado)"></span>
+                </p>
+              </div>
+              <progress
+                class="progress w-full"
+                :class="totalGasto > totalOrcado ? 'progress-error' : totalGasto >= totalOrcado * 0.8 ? 'progress-warning' : 'progress-primary'"
+                :value="totalOrcado > 0 ? Math.min(100, Math.round((totalGasto / totalOrcado) * 100)) : 0"
+                max="100"
+              ></progress>
+            </div>
+          </div>
+
+          <!-- filtro tipo (distribuído igualmente no mobile) -->
+          <div class="grid grid-cols-3 gap-1 bg-base-200/80 p-1 rounded-xl text-xs font-semibold w-full sm:w-64">
+            <button
+              type="button"
+              @click="filtroTipo = 'todas'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center"
+              :class="filtroTipo === 'todas' ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              Todas
+            </button>
+            <button
+              type="button"
+              @click="filtroTipo = 'despesa'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+              :class="filtroTipo === 'despesa' ? 'bg-error/15 text-error font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              <span class="h-2 w-2 rounded-full bg-error shrink-0"></span>
+              Despesas
+            </button>
+            <button
+              type="button"
+              @click="filtroTipo = 'receita'"
+              class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+              :class="filtroTipo === 'receita' ? 'bg-success/15 text-success font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+            >
+              <span class="h-2 w-2 rounded-full bg-success shrink-0"></span>
+              Receitas
+            </button>
+          </div>
+
+          <!-- grade -->
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            <template x-for="c in visiveis" :key="c.id">
+              <div class="card border border-base-300 bg-base-100 shadow-sm transition-shadow hover:shadow-md">
+                <div class="card-body gap-2 p-4">
+                  <div class="flex items-start justify-between">
+                    <span
+                      class="flex h-10 w-10 items-center justify-center rounded-xl text-white"
+                      :style="'background-color:' + c.cor"
+                    >
+                      <i  :class="fa(c.icone)"  class="text-xl"></i>
+                    </span>
+                    <div class="dropdown dropdown-end" @click.stop>
+                      <button tabindex="0" class="btn btn-ghost btn-xs btn-circle opacity-50" aria-label="Ações da categoria">
+                        <i     class="fa-solid fa-ellipsis-vertical text-base"></i>
+                      </button>
+                      <ul tabindex="0" class="menu dropdown-content z-20 w-40 rounded-box bg-base-200 p-1 shadow-lg">
+                        <li><a @click="abrir(c)"><i     class="fa-solid fa-pen text-base"></i> Editar</a></li>
+                        <li><a class="text-error" @click="excluir(c)"><i     class="fa-solid fa-trash text-base"></i> Excluir</a></li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-bold" x-text="c.nome"></p>
+                    <span class="badge badge-xs mt-0.5" :class="c.tipo === 'despesa' ? 'badge-error' : 'badge-success'" x-text="c.tipo === 'despesa' ? 'Despesa' : 'Receita'"></span>
+                  </div>
+
+                  <!-- orçamento -->
+                  <template x-if="c.orcamento_mensal">
+                    <div class="mt-1">
+                      <div class="flex items-center justify-between text-[11px]">
+                        <span class="opacity-60" x-text="brl(gastoMes(c)) + ' de ' + brl(c.orcamento_mensal)"></span>
+                        <span class="font-bold tabular-nums" x-text="pctOrcamento(c) + '%'"></span>
+                      </div>
+                      <progress class="progress progress-primary h-1.5 w-full" :class="barraCls(c)" :value="pctOrcamento(c)" max="100"></progress>
+                      <p class="mt-1 text-[10px]" :class="pctOrcamento(c) >= 80 ? 'text-warning' : 'opacity-50'" x-text="barraMsg(c)"></p>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- ===================== MODAL: categoria ===================== -->
+          <dialog id="modal-categoria" @click.self="fechar()" class="modal">
+            <div class="modal-box max-w-lg p-5">
+              <form @submit.prevent="salvar()" class="space-y-4">
+                <!-- Cabeçalho -->
+                <div class="flex items-center justify-between border-b border-base-300/60 pb-3">
+                  <h3 class="text-lg font-extrabold text-base-content" x-text="formTitulo"></h3>
+                  <button type="button" class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" @click="fechar()" aria-label="Fechar">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                  </button>
+                </div>
+
+                <!-- Preview Vivo da Categoria -->
+                <div class="flex items-center gap-3 rounded-2xl bg-base-200/50 p-3 border border-base-300/50">
+                  <span
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-md transition-colors"
+                    :style="'background-color:' + form.cor"
+                  >
+                    <i :class="fa(form.icone)" class="text-2xl"></i>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-base font-extrabold text-base-content" x-text="form.nome || 'Nome da categoria'"></p>
+                    <div class="flex items-center gap-2 mt-0.5">
+                      <span class="badge badge-xs font-semibold" :class="form.tipo === 'despesa' ? 'badge-error' : 'badge-success'" x-text="form.tipo === 'despesa' ? 'Despesa' : 'Receita'"></span>
+                      <template x-if="form.tipo === 'despesa' && form.orcamentoStr">
+                        <span class="text-xs opacity-60 font-medium" x-text="'Orçamento: R$ ' + form.orcamentoStr + '/mês'"></span>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tipo: Segmented Toggle (Despesa | Receita) -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Tipo de categoria</label>
+                  <div class="grid grid-cols-2 gap-1.5 bg-base-200/80 p-1 rounded-xl text-xs font-semibold">
+                    <button
+                      type="button"
+                      @click="form.tipo = 'despesa'"
+                      class="py-2 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-2"
+                      :class="form.tipo === 'despesa' ? 'bg-error text-error-content font-extrabold shadow-sm' : 'opacity-60 hover:opacity-100'"
+                    >
+                      <i class="fa-solid fa-circle-arrow-down text-sm"></i>
+                      Despesa
+                    </button>
+                    <button
+                      type="button"
+                      @click="form.tipo = 'receita'"
+                      class="py-2 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-2"
+                      :class="form.tipo === 'receita' ? 'bg-success text-success-content font-extrabold shadow-sm' : 'opacity-60 hover:opacity-100'"
+                    >
+                      <i class="fa-solid fa-circle-arrow-up text-sm"></i>
+                      Receita
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Nome da Categoria -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Nome</label>
+                  <input
+                    type="text"
+                    x-model="form.nome"
+                    class="input input-bordered w-full text-sm font-semibold"
+                    placeholder="Ex.: Alimentação, Pets, Moradia…"
+                    autocomplete="off"
+                    required
+                  />
+                </div>
+
+                <!-- Orçamento Mensal (Apenas se for Despesa) -->
+                <template x-if="form.tipo === 'despesa'">
+                  <div class="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="block text-xs font-extrabold text-base-content flex items-center gap-1.5">
+                        <i class="fa-solid fa-piggy-bank text-primary text-sm"></i>
+                        Orçamento mensal (R$)
+                      </label>
+                      <span class="badge badge-ghost text-[10px] font-semibold opacity-60">Opcional</span>
+                    </div>
+
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      x-model="form.orcamentoStr"
+                      class="input input-bordered w-full text-sm font-bold tabular-nums"
+                      placeholder="Ex.: 500,00"
+                      autocomplete="off"
+                    />
+
+                    <!-- Explicação amigável em linguagem simples -->
+                    <div class="flex items-start gap-2 pt-0.5 text-xs text-base-content/80">
+                      <i class="fa-solid fa-circle-info text-primary text-xs shrink-0 mt-0.5"></i>
+                      <p class="leading-relaxed text-[11px]">
+                        <strong>Como funciona?</strong> Digite o <u>valor máximo</u> que você pretende gastar no mês nesta categoria. O app acompanhará os seus lançamentos e avisará se você chegar perto ou estourar esse limite!
+                      </p>
+                    </div>
+                  </div>
+                </template>
+
+                <!-- Seleção de Ícone -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Ícone</label>
+                  <div class="grid max-h-36 grid-cols-7 sm:grid-cols-8 gap-1.5 overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2">
+                    <template x-for="ic in ICONES" :key="ic">
+                      <button
+                        type="button"
+                        class="flex h-9 w-9 items-center justify-center rounded-lg transition-all"
+                        :class="form.icone === ic ? 'bg-primary text-primary-content font-bold shadow-sm scale-105' : 'opacity-60 hover:opacity-100 hover:bg-base-200'"
+                        @click="form.icone = ic"
+                        :aria-label="'Ícone ' + ic"
+                      >
+                        <i :class="fa(ic)" class="text-base"></i>
+                      </button>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- Seleção de Cor -->
+                <div>
+                  <label class="block text-xs font-bold opacity-70 uppercase tracking-wider mb-1.5">Cor da Categoria</label>
+                  <div class="flex flex-wrap gap-2.5">
+                    <template x-for="cor in CORES" :key="cor">
+                      <button
+                        type="button"
+                        class="h-8 w-8 rounded-full transition-transform border border-black/10"
+                        :class="form.cor === cor ? 'ring-2 ring-offset-2 ring-primary scale-110' : 'hover:scale-110 opacity-90'"
+                        :style="'background-color:' + cor"
+                        @click="form.cor = cor"
+                        :aria-label="'Cor ' + cor"
+                      ></button>
+                    </template>
+                  </div>
+                </div>
+
+                <p x-show="formErro" x-cloak class="alert alert-error py-2 text-sm" x-text="formErro"></p>
+
+                <!-- Ações do Modal -->
+                <div class="modal-action pt-2">
+                  <button type="button" class="btn btn-ghost btn-sm" @click="fechar()">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm min-w-28 font-bold" :disabled="!podeSalvar">
+                    <span x-show="formSalvando" x-cloak class="loading loading-spinner loading-sm"></span>
+                    <span x-text="form.id ? 'Salvar alterações' : 'Criar categoria'"></span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </dialog>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/pages/categorias.js"></script>
+  </body>
+</html>

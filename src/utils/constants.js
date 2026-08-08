@@ -42,13 +42,14 @@ export const RECORRENCIAS = [
   { value: 'anual', label: 'Anual' },
 ];
 
+// Navegação (MPA): cada item é uma página HTML real
 export const NAV_ITEMS = [
-  { path: '/dashboard', label: 'Dashboard', icon: 'LayoutDashboard' },
-  { path: '/lancamentos', label: 'Lançamentos', icon: 'ArrowLeftRight' },
-  { path: '/categorias', label: 'Categorias', icon: 'Tags' },
-  { path: '/contas', label: 'Contas e Boletos', icon: 'Receipt' },
-  { path: '/relatorios', label: 'Relatórios', icon: 'BarChart3' },
-  { path: '/configuracoes', label: 'Configurações', icon: 'Settings' },
+  { href: '/', label: 'Dashboard', icon: 'LayoutDashboard' },
+  { href: '/lancamentos.html', label: 'Lançamentos', icon: 'ArrowLeftRight' },
+  { href: '/categorias.html', label: 'Categorias', icon: 'Tags' },
+  { href: '/contas.html', label: 'Contas e Boletos', icon: 'Receipt' },
+  { href: '/relatorios.html', label: 'Relatórios', icon: 'BarChart3' },
+  { href: '/configuracoes.html', label: 'Configurações', icon: 'Settings' },
 ];
 
 export const APP_NAME = 'Boleto Pago';

@@ -1,51 +1,118 @@
-// Renderização de ícones Lucide (v1.x — icons são arrays de [tag, props]).
-// ATENÇÃO: não usamos createIcons() do lucide porque ele substitui os
-// elementos <i> por <svg> (replaceWith), o que corrompe as referências
-// internas do Alpine.js e pode travar a página. Em vez disso, injetamos o SVG
-// via innerHTML no próprio elemento — inofensivo para o Alpine.
-import { icons } from 'lucide';
+// Tradução de ícones: identificador (nome no padrão Lucide usado nos dados e
+// no HTML) → classe Font Awesome Free (estilo sólido).
+//
+// O FontAwesome é renderizado via webfont (CSS puro), então NÃO precisa de
+// nenhum JS de renderização — basta a classe no elemento <i>. Mantemos os
+// identificadores originais nos dados persistidos (categorias.icone,
+// NAV_ITEMS.icon, tipos de toast) e traduzimos apenas na renderização, o que
+// evita migrar dados já salvos no localStorage/Supabase.
+export const FA_MAP = {
+  AlertTriangle: 'triangle-exclamation',
+  ArrowDownCircle: 'circle-arrow-down',
+  ArrowLeftRight: 'arrow-right-arrow-left',
+  ArrowUpCircle: 'circle-arrow-up',
+  Baby: 'baby',
+  Banknote: 'money-bill-1',
+  BarChart3: 'chart-column',
+  Barcode: 'barcode',
+  Beer: 'beer-mug-empty',
+  Bike: 'bicycle',
+  BookOpen: 'book-open',
+  Briefcase: 'briefcase',
+  Building2: 'building',
+  Bus: 'bus',
+  Cake: 'cake-candles',
+  CalendarDays: 'calendar-days',
+  CalendarRange: 'filter',
+  Car: 'car',
+  Check: 'check',
+  CheckCircle2: 'circle-check',
+  ChevronLeft: 'chevron-left',
+  ChevronRight: 'chevron-right',
+  CircleCheck: 'circle-check',
+  CircleCheckBig: 'circle-check',
+  Clapperboard: 'clapperboard',
+  Coffee: 'mug-hot',
+  Coins: 'coins',
+  Copy: 'copy',
+  CreditCard: 'credit-card',
+  Database: 'database',
+  Delete: 'delete-left',
+  DollarSign: 'dollar-sign',
+  Download: 'download',
+  Droplets: 'droplet',
+  Dumbbell: 'dumbbell',
+  FileDown: 'file-arrow-down',
+  Flame: 'fire-flame-curved',
+  FlaskConical: 'flask',
+  Flower2: 'leaf',
+  Fuel: 'gas-pump',
+  Gamepad2: 'gamepad',
+  Gift: 'gift',
+  GraduationCap: 'graduation-cap',
+  Hand: 'hand',
+  HandCoins: 'hand-holding-dollar',
+  HeartPulse: 'heart-pulse',
+  HelpCircle: 'circle-question',
+  Home: 'house',
+  Inbox: 'inbox',
+  Info: 'circle-info',
+  Landmark: 'landmark',
+  LayoutDashboard: 'gauge-high',
+  LineChart: 'chart-line',
+  LogIn: 'right-to-bracket',
+  LogOut: 'right-from-bracket',
+  Medal: 'medal',
+  MonitorSmartphone: 'mobile-screen-button',
+  Moon: 'moon',
+  MoreVertical: 'ellipsis-vertical',
+  Music: 'music',
+  Newspaper: 'newspaper',
+  Palette: 'palette',
+  Paperclip: 'paperclip',
+  PartyPopper: 'champagne-glasses',
+  PawPrint: 'paw',
+  Pencil: 'pen',
+  Phone: 'phone',
+  PieChart: 'chart-pie',
+  PiggyBank: 'piggy-bank',
+  Pizza: 'pizza-slice',
+  Plane: 'plane',
+  Play: 'play',
+  Plus: 'plus',
+  Receipt: 'receipt',
+  RefreshCw: 'rotate',
+  Scale: 'scale-balanced',
+  Scissors: 'scissors',
+  Search: 'magnifying-glass',
+  Settings: 'gear',
+  Shirt: 'shirt',
+  ShoppingBag: 'bag-shopping',
+  ShoppingCart: 'cart-shopping',
+  Smartphone: 'mobile-screen',
+  Stethoscope: 'stethoscope',
+  Sun: 'sun',
+  Tag: 'tag',
+  Tags: 'tags',
+  Trash2: 'trash',
+  TrendingDown: 'arrow-trend-down',
+  TrendingUp: 'arrow-trend-up',
+  Tv: 'tv',
+  Upload: 'upload',
+  User: 'user',
+  Utensils: 'utensils',
+  Wallet: 'wallet',
+  Wifi: 'wifi',
+  WifiOff: 'plug-circle-xmark',
+  X: 'xmark',
+  XCircle: 'circle-xmark',
+  Zap: 'bolt',
+};
 
-const esc = (s) => String(s).replace(/"/g, '&quot;');
-
-/** Monta o SVG inline de um ícone a partir do formato [ [tag, props], ... ] */
-export function iconSvg(name, cls = '') {
-  const icon = icons[name] || icons.Circle;
-  if (!Array.isArray(icon)) return '';
-  const attrs = {
-    class: cls,
-    'stroke-width': 2,
-    'aria-hidden': 'true',
-  };
-  const attrStr = Object.entries(attrs)
-    .filter(([, v]) => v !== '')
-    .map(([k, v]) => `${k}="${esc(v)}"`)
-    .join(' ');
-  const inner = icon
-    .map(([tag, props]) => {
-      const p = Object.entries(props || {})
-        .map(([k, v]) => `${k}="${esc(v)}"`)
-        .join(' ');
-      return `<${tag} ${p}></${tag}>`;
-    })
-    .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" ${attrStr}>${inner}</svg>`;
+/** Retorna a classe Font Awesome de um identificador de ícone. */
+export function fa(name) {
+  return 'fa-solid fa-' + (FA_MAP[name] || 'circle');
 }
 
-/**
- * Preenche todos os <i data-lucide="..."> com o SVG do ícone.
- * Idempotente e seguro para usar repetidamente (ex.: após render de x-for).
- */
-export function refreshIcons() {
-  if (window.__BP_NO_ICONS) return;
-  const elements = document.querySelectorAll('[data-lucide]');
-  for (const el of elements) {
-    const name = el.getAttribute('data-lucide');
-    const cls = el.getAttribute('class') || '';
-    el.setAttribute('class', '');
-    el.innerHTML = iconSvg(name, cls);
-  }
-}
-
-// Exposto globalmente para uso em expressões x-effect / x-html do Alpine
-window.refreshIcons = refreshIcons;
-window.iconSvg = iconSvg;
+// Exposto globalmente para uso em expressões do Alpine (:class="fa(...)")
+if (typeof window !== 'undefined') window.fa = fa;

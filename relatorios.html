@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="emerald">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Relatórios · Boleto Pago</title>
+    <meta
+      name="description"
+      content="Boleto Pago — controle de finanças pessoais: receitas, despesas e boletos, com suporte offline."
+    />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <style>
+      /* CSS crítico: evita flash de conteúdo sem estilo enquanto o bundle carrega */
+      [x-cloak] {
+        display: none !important;
+      }
+      html {
+        background-color: #f0fdf4;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #0f172a;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-base-100">
+    <div id="shell-root" x-data="shell()"></div>
+
+    <div id="content" class="lg:pl-64">
+      <main
+        id="view"
+        x-cloak
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-32 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        x-data="page"
+      >
+        <section class="space-y-4">
+          <!-- cabeçalho -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-bold lg:text-2xl">Relatórios</h2>
+              <p class="text-sm opacity-60">Entenda para onde vai o seu dinheiro</p>
+            </div>
+          </div>
+
+          <!-- seletor de mês -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body flex-row items-center justify-between gap-2 p-3">
+              <button class="btn btn-ghost btn-sm btn-circle" @click="navMes(-1)" aria-label="Mês anterior">
+                <i     class="fa-solid fa-chevron-left text-base"></i>
+              </button>
+              <div class="text-center">
+                <p class="text-sm font-bold capitalize" x-text="mesLabel"></p>
+                <p class="text-[11px] opacity-50" x-text="doMes.length + ' lançamentos'"></p>
+              </div>
+              <button class="btn btn-ghost btn-sm btn-circle" @click="navMes(1)" aria-label="Próximo mês">
+                <i     class="fa-solid fa-chevron-right text-base"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- resumo -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-arrow-trend-up text-xs text-success"></i> Receitas
+                </p>
+                <p class="text-sm sm:text-base font-extrabold tabular-nums text-success" x-text="brl(receitas)"></p>
+              </div>
+            </div>
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-arrow-trend-down text-xs text-error"></i> Despesas
+                </p>
+                <p class="text-sm sm:text-base font-extrabold tabular-nums text-error" x-text="brl(despesas)"></p>
+              </div>
+            </div>
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
+              <div class="card-body gap-1 p-3 flex-row sm:flex-col items-center sm:items-start justify-between">
+                <p class="flex items-center gap-1.5 text-xs opacity-70">
+                  <i class="fa-solid fa-scale-balanced text-xs text-primary"></i> Saldo
+                </p>
+                <p
+                  class="text-sm sm:text-base font-extrabold tabular-nums"
+                  :class="saldoPeriodo >= 0 ? 'text-primary' : 'text-error'"
+                  x-text="brl(saldoPeriodo)"
+                ></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- evolução do saldo -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-chart-line text-base"></i>
+                Evolução do saldo no mês
+              </h3>
+              <div class="chart-wrap mt-2">
+                <canvas id="chart-area" aria-label="Gráfico da evolução do saldo" role="img"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- maiores despesas -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i     class="fa-solid fa-fire-flame-curved text-base"></i>
+                Maiores despesas
+              </h3>
+
+              <div x-show="!maioresDespesas.length" class="py-4 text-center text-sm opacity-50">
+                Sem despesas neste mês.
+              </div>
+
+              <ul class="space-y-3" x-show="maioresDespesas.length">
+                <template x-for="(l, idx) in maioresDespesas" :key="l.id">
+                  <li>
+                    <div class="mb-1 flex items-center gap-2">
+                      <span class="w-5 text-xs font-bold opacity-50" x-text="(idx + 1) + 'º'"></span>
+                      <span
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white"
+                        :style="'background-color:' + catColor(l.categoria_id)"
+                      >
+                        <i  :class="fa(catIcon(l.categoria_id))"  class="text-sm"></i>
+                      </span>
+                      <p class="min-w-0 flex-1 truncate text-sm font-medium" x-text="l.descricao || catName(l.categoria_id)"></p>
+                      <p class="text-sm font-bold tabular-nums text-error" x-text="brl(l.valor)"></p>
+                    </div>
+                    <progress
+                      class="progress progress-error h-1.5 w-full"
+                      :value="Math.round((l.valor / maiorValor) * 100)"
+                      max="100"
+                    ></progress>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </div>
+
+          <!-- exportação / importação -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <h3 class="flex items-center gap-2 text-sm font-bold">
+                <i class="fa-solid fa-database text-base"></i>
+                Dados e Backups
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button type="button" class="btn btn-outline btn-sm w-full gap-2 font-semibold" @click="exportCSV()">
+                  <i class="fa-solid fa-file-arrow-down text-sm"></i>
+                  Exportar mês (CSV)
+                </button>
+                <button type="button" class="btn btn-outline btn-sm w-full gap-2 font-semibold" @click="exportJSON()">
+                  <i class="fa-solid fa-download text-sm"></i>
+                  Criar backup (JSON)
+                </button>
+                <label class="btn btn-outline btn-sm w-full gap-2 font-semibold cursor-pointer">
+                  <i x-show="!importando" class="fa-solid fa-upload text-sm"></i>
+                  <span x-show="importando" x-cloak class="loading loading-spinner loading-sm"></span>
+                  Importar backup (JSON)
+                  <input type="file" accept="application/json,.json" class="hidden" @change="onImport($event)" />
+                </label>
+              </div>
+              <p class="text-[11px] opacity-50">
+                O CSV exporta os lançamentos do mês selecionado. O backup JSON exporta tudo (lançamentos, categorias e contas) e pode ser restaurado em qualquer dispositivo.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/pages/relatorios.js"></script>
+  </body>
+</html>

@@ -1,8 +1,9 @@
-// View: Contas e Boletos (contas recorrentes)
-import { centsToBRL, parseBRLToCents } from '../utils/money.js';
+// Página: Contas e Boletos (contas recorrentes)
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
+import { centsToBRL, parseBRLToCents, centsToBRPlain, formatCurrencyInput } from '../utils/money.js';
 import { todayISO, formatDateBR } from '../utils/date.js';
 import { FORMAS_PAGAMENTO } from '../utils/constants.js';
-import { refreshIcons } from '../utils/icons.js';
 
 const emptyForm = () => ({
   id: null,
@@ -17,7 +18,7 @@ const emptyForm = () => ({
   observacao: '',
 });
 
-export function contasPage() {
+function contasPage() {
   return {
     filtroAtivas: true,
     formOpen: false,
@@ -91,7 +92,7 @@ export function contasPage() {
       this.form = {
         id: c.id,
         nome: c.nome,
-        valorStr: (c.valor / 100).toFixed(2).replace('.', ','),
+        valorStr: centsToBRPlain(c.valor),
         diaVencimento: c.dia_vencimento,
         categoriaId: c.categoria_id,
         formaPagamento: c.forma_pagamento || '',
@@ -101,6 +102,9 @@ export function contasPage() {
         observacao: c.observacao || '',
       };
       this.formOpen = true;
+    },
+    formatValorInput(e) {
+      this.form.valorStr = formatCurrencyInput(e.target.value);
     },
     fechar() {
       this.formOpen = false;
@@ -140,15 +144,9 @@ export function contasPage() {
           observacao: this.form.observacao.trim() || null,
         };
         if (this.form.id) {
-          const antiga = this.$store.data.contas.find((c) => c.id === this.form.id);
           await this.$store.data.updateConta(this.form.id, payload);
-          // valor ou dia mudaram → recria lançamentos futuros
-          if (antiga && (antiga.valor !== payload.valor || antiga.dia_vencimento !== payload.dia_vencimento)) {
-            await this.$store.data.regenerateConta(this.form.id);
-            this.$store.ui.pushToast('Conta atualizada e lançamentos futuros recriados', 'success');
-          } else {
-            this.$store.ui.pushToast('Conta atualizada', 'success');
-          }
+          await this.$store.data.regenerateConta(this.form.id);
+          this.$store.ui.pushToast('Conta e lançamentos de todos os meses atualizados', 'success');
         } else {
           await this.$store.data.addConta(payload);
           this.$store.ui.pushToast('Conta criada — lançamentos dos próximos meses gerados', 'success');
@@ -197,12 +195,13 @@ export function contasPage() {
         if (!d) return;
         if (v) {
           if (typeof d.showModal === 'function') d.showModal();
-          this.$nextTick(refreshIcons);
         } else if (typeof d.close === 'function') {
           d.close();
         }
       });
-      this.$watch('contas.length', () => this.$nextTick(refreshIcons));
     },
   };
 }
+
+Alpine.data('page', () => contasPage());
+startApp();

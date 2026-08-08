@@ -1,4 +1,6 @@
-// View: Dashboard
+// Página: Dashboard
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
 import { centsToBRL, formatCompact } from '../utils/money.js';
 import {
   todayISO,
@@ -10,7 +12,6 @@ import {
   formatDateBRShort,
 } from '../utils/date.js';
 import { pieChart, barChart } from '../components/charts.js';
-import { refreshIcons } from '../utils/icons.js';
 
 function sumByMonth(lancamentos, monthKey, tipo) {
   return lancamentos
@@ -23,10 +24,36 @@ function pctDelta(atual, anterior) {
   return Math.round(((atual - anterior) / Math.abs(anterior)) * 100);
 }
 
-export function dashboardPage() {
+function dashboardPage() {
   return {
+    menuAbertoId: null,
+
     get L() {
       return this.$store.data.lancamentos;
+    },
+
+    toggleMenu(id) {
+      this.menuAbertoId = this.menuAbertoId === id ? null : id;
+    },
+
+    async togglePago(l) {
+      await this.$store.data.togglePago(l);
+      this.$store.ui.pushToast(
+        l.pago ? 'Marcado como pago ✓' : 'Marcado como pendente',
+        'success',
+      );
+    },
+
+    async excluir(l) {
+      const ok = await this.$store.ui.confirm({
+        title: 'Excluir lançamento?',
+        message: `"${l.descricao || 'Lançamento'}" será removido permanentemente.`,
+        confirmText: 'Excluir',
+        danger: true,
+      });
+      if (!ok) return;
+      await this.$store.data.removeLancamento(l.id);
+      this.$store.ui.pushToast('Lançamento excluído', 'info');
     },
 
     // --- saldo ---
@@ -129,31 +156,19 @@ export function dashboardPage() {
     },
 
     /* ------------------------------ gráficos ------------------------------ */
-    _mounted: true,
     _chartTimer: null,
 
     init() {
       this.$store.data.ensureLoaded().then(() => this.renderCharts());
       this.$watch('$store.data.version', () => {
-        this.$nextTick(() => {
-          refreshIcons();
-          this.renderCharts();
-        });
+        this.$nextTick(() => this.renderCharts());
       });
     },
 
-    /** Hook do Alpine: limpa timers ao sair da view */
-    destroy() {
-      this._mounted = false;
-      clearTimeout(this._chartTimer);
-    },
-
     renderCharts() {
-      if (!this._mounted) return;
       const pieEl = document.getElementById('chart-pie');
       const barEl = document.getElementById('chart-bars');
       if (!pieEl || !barEl) {
-        // aguarda o x-if de "ready" renderizar (com cancelamento no teardown)
         if (this.$store.data.ready) {
           clearTimeout(this._chartTimer);
           this._chartTimer = setTimeout(() => this.renderCharts(), 120);
@@ -167,7 +182,9 @@ export function dashboardPage() {
       for (const l of this.L) {
         if (l.tipo !== 'despesa' || monthKeyOf(l.data) !== this.mes) continue;
         const key = l.categoria_id || 'sem';
-        const cur = totals.get(key) || { valor: 0, nome: 'Sem categoria', cor: '#94a3b8' };
+        const nome = key === 'sem' ? 'Sem categoria' : $.catName(key);
+        const cor = key === 'sem' ? '#94a3b8' : $.catColor(key);
+        const cur = totals.get(key) || { valor: 0, nome, cor };
         cur.valor += l.valor;
         totals.set(key, cur);
       }
@@ -197,3 +214,6 @@ export function dashboardPage() {
     },
   };
 }
+
+Alpine.data('page', () => dashboardPage());
+startApp();

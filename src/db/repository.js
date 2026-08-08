@@ -1,11 +1,12 @@
 // Repositório: camada de dados com cache local (IndexedDB),
 // sincronização com o Supabase e fila de operações offline.
-import { supabase, isSupabaseConfigured, STORAGE_BUCKET } from '../api/supabase.js';
+import { createClient } from '@supabase/supabase-js';
+import { supabase, isSupabaseConfigured, STORAGE_BUCKET, SUPABASE_URL, SUPABASE_ANON_KEY } from '../api/supabase.js';
 import { localdb } from './localdb.js';
 import { defaultCategories, buildDemoData, makeId } from './seed.js';
 import { toISODate } from '../utils/date.js';
 
-const TABLES = ['categorias', 'lancamentos', 'contas_recorrentes'];
+const TABLES = ['categorias', 'lancamentos', 'contas_recorrentes', 'participantes'];
 
 let currentUserId = null;
 
@@ -22,7 +23,14 @@ async function remoteOp(table, row, op) {
   if (op === 'insert') ({ error } = await q.insert(row));
   else if (op === 'update') ({ error } = await q.update(row).eq('id', row.id));
   else if (op === 'delete') ({ error } = await q.delete().eq('id', row.id));
-  if (error) throw error;
+  if (error) {
+    if (error.code === 'PGRST205' || error.code === '42P01') {
+      console.warn(`[remoteOp] A tabela '${table}' ainda não existe no Supabase. Execute o schema.sql no seu projeto Supabase para habilitá-la.`);
+      return;
+    }
+    console.error(`[remoteOp ERROR] table=${table} op=${op}:`, error);
+    throw error;
+  }
 }
 
 async function queueOp(table, row, op) {
@@ -33,14 +41,19 @@ async function queueOp(table, row, op) {
 
 export async function mutate(table, row, op = 'insert') {
   if (!currentUserId) throw new Error('Usuário não autenticado');
-  row.user_id = currentUserId;
+  if (table === 'participantes') {
+    row.owner_id = row.owner_id || currentUserId;
+  } else {
+    row.user_id = currentUserId;
+  }
   if (op === 'insert' || op === 'update') {
     row.updated_at = new Date().toISOString();
     await localdb.put(table, row);
   } else {
     await localdb.delete(table, row.id);
   }
-  if (isSupabaseConfigured) {
+  // o usuário demo não sincroniza com a nuvem
+  if (isSupabaseConfigured && currentUserId !== 'demo') {
     if (navigator.onLine) {
       try {
         await remoteOp(table, row, op);
@@ -58,11 +71,16 @@ export async function mutateMany(table, rows) {
   if (!rows.length) return;
   const now = new Date().toISOString();
   for (const r of rows) {
-    r.user_id = currentUserId;
+    if (table === 'participantes') {
+      r.owner_id = r.owner_id || currentUserId;
+    } else {
+      r.user_id = currentUserId;
+    }
     r.updated_at = now;
   }
   await localdb.bulkPut(table, rows);
-  if (isSupabaseConfigured) {
+  // o usuário demo não sincroniza com a nuvem
+  if (isSupabaseConfigured && currentUserId !== 'demo') {
     if (navigator.onLine) {
       try {
         const { error } = await supabase.from(table).insert(rows);
@@ -78,16 +96,18 @@ export async function mutateMany(table, rows) {
 
 /* ----------------------------- sincronização ----------------------------- */
 
-/** Erros permanentes (4xx, violação de constraint/permissão) não melhoram com retry */
+/** Erros permanentes (4xx, violação de constraint/permissão, tabela inexistente) não melhoram com retry */
 function isPermanentError(e) {
-  const status = e?.status ?? e?.code;
-  if (typeof status === 'number') return status >= 400 && status < 500 && status !== 429;
-  if (typeof status === 'string' && /^2[2-4]/.test(status)) return true; // código SQL do Postgres
+  const code = e?.code || e?.status;
+  if (code === 'PGRST205' || code === '42P01') return true;
+  if (typeof code === 'number') return code >= 400 && code < 500 && code !== 429;
+  if (typeof code === 'string' && /^2[2-4]/.test(code)) return true; // código SQL do Postgres
   return false;
 }
 
 export async function flushQueue() {
-  if (!isSupabaseConfigured || !navigator.onLine) {
+  // usuário demo nunca enfileira operações para a nuvem
+  if (!isSupabaseConfigured || !navigator.onLine || currentUserId === 'demo') {
     const pending = (await localdb.getQueue()).length;
     return { flushed: 0, pending };
   }
@@ -119,16 +139,29 @@ export async function pullAll(userId) {
   if (!supabase) return;
   try {
     for (const table of TABLES) {
-      const { data, error } = await supabase.from(table).select('*').eq('user_id', userId);
-      if (error) throw error;
-      await localdb.clear(table);
-      if (data?.length) await localdb.bulkPut(table, data);
+      const userCol = table === 'participantes' ? 'owner_id' : 'user_id';
+      const { data, error } = await supabase.from(table).select('*').eq(userCol, userId);
+      if (error) {
+        if (error.code === 'PGRST205' || error.code === '42P01') {
+          console.warn(`[pullAll] Tabela '${table}' ainda não foi criada no Supabase (ignorando sincronização remota desta tabela).`);
+          continue;
+        }
+        throw error;
+      }
+      const queue = await localdb.getQueue();
+      const hasPendingOps = queue.some((q) => q.table === table);
+      if (data?.length || !hasPendingOps) {
+        await localdb.clear(table);
+        if (data?.length) await localdb.bulkPut(table, data);
+      }
     }
     await localdb.metaSet('lastSync', Date.now());
   } catch (e) {
     console.warn('[pullAll] sem conexão — mantendo dados locais', e.message);
   }
 }
+
+/* ----------------------------- geradores ----------------------------- */
 
 /**
  * Prepara o repositório para um usuário.
@@ -195,21 +228,33 @@ function daysInMonth(y, m) {
 export function generateLancamentos(conta) {
   const hoje = new Date();
   const rows = [];
-  let start = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-  // se o vencimento deste mês já passou, começa no próximo
-  if (hoje.getDate() > conta.dia_vencimento) {
-    start = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+  // Sempre inclui o mês atual
+  const start = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  let ate;
+  if (conta.gerar_ate) {
+    const parts = String(conta.gerar_ate).split('-');
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10); // 1..12
+    if (!isNaN(year) && !isNaN(month)) {
+      // Fim do mês limite (último dia, 23:59:59)
+      ate = new Date(year, month, 0, 23, 59, 59);
+    } else {
+      ate = new Date(conta.gerar_ate);
+    }
+  } else {
+    // Padrão: 12 meses à frente a partir do mês atual (fim do 12º mês)
+    ate = new Date(hoje.getFullYear(), hoje.getMonth() + 12, 0, 23, 59, 59);
   }
-  const ate = conta.gerar_ate ? new Date(conta.gerar_ate) : new Date(hoje.getFullYear(), hoje.getMonth() + 12, 1);
 
   const iter = new Date(start);
-  let lastKey = null;
+  let lastDateISO = null;
   while (iter <= ate) {
     const day = Math.min(conta.dia_vencimento, daysInMonth(iter.getFullYear(), iter.getMonth()));
     const data = toISODate(new Date(iter.getFullYear(), iter.getMonth(), day));
     rows.push({
       id: makeId(),
-      user_id: conta.user_id,
+      user_id: conta.user_id || currentUserId,
       conta_id: conta.id,
       tipo: 'despesa',
       valor: conta.valor,
@@ -225,26 +270,48 @@ export function generateLancamentos(conta) {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
-    lastKey = data.slice(0, 7);
+    lastDateISO = data;
     iter.setMonth(iter.getMonth() + 1);
   }
-  return { rows, geradoAte: lastKey };
+  return { rows, geradoAte: lastDateISO };
 }
 
-/** Recria lançamentos futuros de uma conta (ao editar valor/dia) */
+/** Recria e sincroniza os lançamentos de uma conta em todos os meses (ao editar nome/valor/dia/categoria) */
 export async function regenerateConta(conta) {
-  // remove lançamentos futuros não pagos da conta
-  const hoje = toISODate(new Date());
-  const futuros = (await localdb.getAll('lancamentos')).filter(
-    (l) => l.conta_id === conta.id && !l.pago && l.data >= hoje,
+  const mesAtual = toISODate(new Date()).slice(0, 7);
+  const todos = await localdb.getAll('lancamentos');
+
+  // Atualiza nome, categoria e forma de pagamento de lançamentos passados não pagos desta conta
+  const passadosNaoPagos = todos.filter(
+    (l) => l.conta_id === conta.id && !l.pago && l.data.slice(0, 7) < mesAtual,
+  );
+  for (const l of passadosNaoPagos) {
+    await mutate(
+      'lancamentos',
+      {
+        ...l,
+        descricao: conta.nome,
+        categoria_id: conta.categoria_id,
+        forma_pagamento: conta.forma_pagamento || l.forma_pagamento,
+        observacao: conta.observacao || l.observacao,
+      },
+      'update',
+    );
+  }
+
+  // Remove os lançamentos não pagos a partir do mês atual para recriar com os novos dados
+  const futuros = todos.filter(
+    (l) => l.conta_id === conta.id && !l.pago && l.data.slice(0, 7) >= mesAtual,
   );
   for (const l of futuros) {
     await mutate('lancamentos', { id: l.id }, 'delete');
   }
+
   const { rows, geradoAte } = generateLancamentos(conta);
   await mutateMany('lancamentos', rows);
   return { rows, geradoAte };
 }
+
 
 /* -------------------------------- storage -------------------------------- */
 
@@ -269,4 +336,134 @@ export async function uploadComprovante(userId, file) {
   if (error) throw error;
   const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
   return data.publicUrl;
+}
+
+/* ---------------------------- participantes ---------------------------- */
+
+export async function addParticipante({ email, senha, ownerId, ownerEmail }) {
+  const cleanEmail = email.trim().toLowerCase();
+  const targetOwnerId = ownerId || currentUserId;
+  const existing = await getParticipantes(targetOwnerId);
+  if (existing.some((p) => (p.email || '').trim().toLowerCase() === cleanEmail)) {
+    throw new Error('Este e-mail já está cadastrado neste orçamento.');
+  }
+
+  // 1º: Cadastra o participante no Supabase Auth (auth.users) usando cliente temporário
+  if (isSupabaseConfigured) {
+    try {
+      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false },
+      });
+      const { error } = await authClient.auth.signUp({
+        email: cleanEmail,
+        password: senha,
+        options: {
+          data: { owner_id: targetOwnerId, owner_email: ownerEmail },
+        },
+      });
+      if (error) {
+        console.warn('[addParticipante] Aviso do Supabase Auth:', error.message);
+      }
+    } catch (err) {
+      console.warn('[addParticipante] Erro no Supabase Auth:', err.message);
+    }
+  }
+
+  // 2º: Salva o registro na tabela participantes
+  const row = {
+    id: makeId(),
+    owner_id: targetOwnerId,
+    owner_email: ownerEmail || null,
+    email: cleanEmail,
+    senha,
+    status: 'ativo',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  await mutate('participantes', row, 'insert');
+  return row;
+}
+
+export async function getParticipantes(ownerId) {
+  const targetId = ownerId || currentUserId;
+  if (!targetId) return [];
+
+  const currentUser = Alpine?.store('auth')?.user;
+  const currentOwnerEmail = currentUser && !currentUser.isParticipant ? currentUser.email : null;
+
+  // Se estiver conectado ao Supabase e online, sincroniza primeiro com a nuvem
+  if (isSupabaseConfigured && currentUserId !== 'demo' && navigator.onLine) {
+    try {
+      const { data, error } = await supabase
+        .from('participantes')
+        .select('*')
+        .eq('owner_id', targetId);
+      if (!error && data) {
+        if (currentOwnerEmail) {
+          for (const item of data) {
+            if (!item.owner_email) {
+              item.owner_email = currentOwnerEmail;
+              supabase.from('participantes').update({ owner_email: currentOwnerEmail }).eq('id', item.id).then();
+            }
+          }
+        }
+        await localdb.bulkPut('participantes', data);
+        return data;
+      }
+    } catch (e) {
+      console.warn('[getParticipantes] Erro ao buscar participantes no Supabase:', e.message);
+    }
+  }
+
+  const all = await localdb.getAll('participantes');
+  const filtered = all.filter((p) => String(p.owner_id) === String(targetId));
+  if (currentOwnerEmail) {
+    for (const item of filtered) {
+      if (!item.owner_email) {
+        item.owner_email = currentOwnerEmail;
+        localdb.put('participantes', item);
+      }
+    }
+  }
+
+  return filtered;
+}
+
+export async function findParticipanteByCredentials(email, senha) {
+  const cleanEmail = email.trim().toLowerCase();
+
+  // 1º Tenta buscar no Supabase se online
+  if (isSupabaseConfigured && navigator.onLine) {
+    try {
+      const { data, error } = await supabase
+        .from('participantes')
+        .select('*')
+        .eq('email', cleanEmail)
+        .limit(1);
+      if (!error && data && data.length > 0) {
+        const found = data[0];
+        if (found.senha === senha) return found;
+      }
+    } catch (e) {
+      console.warn('[findParticipanteByCredentials] Erro ao buscar no Supabase:', e.message);
+    }
+  }
+
+  // Fallback para o cache local (IndexedDB)
+  const all = await localdb.getAll('participantes');
+  return all.find((p) => (p.email || '').trim().toLowerCase() === cleanEmail && p.senha === senha) || null;
+}
+
+export async function updateSenhaParticipante(id, novaSenha) {
+  const all = await localdb.getAll('participantes');
+  const existing = all.find((p) => p.id === id);
+  if (!existing) throw new Error('Participante não encontrado');
+  const row = { ...existing, senha: novaSenha, updated_at: new Date().toISOString() };
+  await mutate('participantes', row, 'update');
+  return row;
+}
+
+export async function removeParticipante(id) {
+  await mutate('participantes', { id }, 'delete');
 }

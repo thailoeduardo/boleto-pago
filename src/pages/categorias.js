@@ -1,8 +1,9 @@
-// View: Categorias
+// Página: Categorias
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
 import { centsToBRL, parseBRLToCents } from '../utils/money.js';
 import { currentMonthKey, monthKeyOf } from '../utils/date.js';
 import { ICON_OPTIONS } from '../utils/constants.js';
-import { refreshIcons } from '../utils/icons.js';
 
 const CORES = [
   '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899',
@@ -18,7 +19,7 @@ const emptyForm = () => ({
   orcamentoStr: '',
 });
 
-export function categoriasPage() {
+function categoriasPage() {
   return {
     filtroTipo: 'todas',
     formOpen: false,
@@ -158,12 +159,13 @@ export function categoriasPage() {
         if (!d) return;
         if (v) {
           if (typeof d.showModal === 'function') d.showModal();
-          this.$nextTick(refreshIcons);
         } else if (typeof d.close === 'function') {
           d.close();
         }
       });
-      this.$watch('categorias.length', () => this.$nextTick(refreshIcons));
     },
   };
 }
+
+Alpine.data('page', () => categoriasPage());
+startApp();

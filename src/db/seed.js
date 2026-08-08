@@ -7,13 +7,16 @@ export function makeId() {
 }
 
 export function defaultCategories(userId = null) {
-  return DEFAULT_CATEGORIES.map((c) => ({
-    id: makeId(),
-    user_id: userId,
-    ...c,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }));
+  return DEFAULT_CATEGORIES.map((c) => {
+    const slug = c.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    return {
+      id: `cat-${c.tipo}-${slug}`,
+      user_id: userId,
+      ...c,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+  });
 }
 
 /**

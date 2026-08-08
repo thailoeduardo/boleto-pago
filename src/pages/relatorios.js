@@ -1,11 +1,12 @@
-// View: Relatórios
+// Página: Relatórios
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
 import { centsToBRL } from '../utils/money.js';
 import { currentMonthKey, shiftMonthKey, formatMonthBR, monthKeyOf, daysInMonth } from '../utils/date.js';
 import { downloadFile, lancamentosToCSV, dumpJSON, parseJSONImport } from '../utils/export.js';
 import { areaChart } from '../components/charts.js';
-import { refreshIcons } from '../utils/icons.js';
 
-export function relatoriosPage() {
+function relatoriosPage() {
   return {
     mes: currentMonthKey(),
     importando: false,
@@ -32,7 +33,7 @@ export function relatoriosPage() {
       return this.doMes
         .filter((l) => l.tipo === 'despesa')
         .sort((a, b) => b.valor - a.valor)
-        .slice(0, 5);
+        .slice(0, 10);
     },
     get maiorValor() {
       return this.maioresDespesas[0]?.valor || 1;
@@ -56,28 +57,17 @@ export function relatoriosPage() {
     },
 
     /* ------------------------------ gráfico ------------------------------ */
-    _mounted: true,
     _chartTimer: null,
 
     init() {
       this.$store.data.ensureLoaded().then(() => this.renderArea());
       this.$watch('$store.data.version', () => {
-        this.$nextTick(() => {
-          refreshIcons();
-          this.renderArea();
-        });
+        this.$nextTick(() => this.renderArea());
       });
       this.$watch('mes', () => this.$nextTick(() => this.renderArea()));
     },
 
-    /** Hook do Alpine: limpa timers ao sair da view */
-    destroy() {
-      this._mounted = false;
-      clearTimeout(this._chartTimer);
-    },
-
     renderArea() {
-      if (!this._mounted) return;
       const el = document.getElementById('chart-area');
       if (!el) {
         if (this.$store.data.ready) {
@@ -145,3 +135,6 @@ export function relatoriosPage() {
     },
   };
 }
+
+Alpine.data('page', () => relatoriosPage());
+startApp();

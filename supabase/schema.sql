@@ -92,38 +92,98 @@ create trigger trg_contas_recorrentes_updated
   for each row execute function public.set_updated_at();
 
 -- ----------------------------------------------------------------------------
--- ROW LEVEL SECURITY — cada usuário vê apenas os próprios dados
+-- FUNÇÃO AUXILIAR: Permissão de acesso ao Orçamento (Dono ou Participante)
+-- ----------------------------------------------------------------------------
+create or replace function public.has_budget_access(target_user_id uuid)
+returns boolean as $$
+begin
+  -- 1. O próprio dono do orçamento
+  if auth.uid() = target_user_id then
+    return true;
+  end if;
+
+  -- 2. Participante convidado cadastrado na tabela de participantes
+  return exists (
+    select 1 from public.participantes
+    where owner_id = target_user_id
+      and (
+        lower(email) = lower(auth.jwt()->>'email')
+        or lower(email) = lower((select email from auth.users where id = auth.uid()))
+      )
+  );
+end;
+$$ language plpgsql security definer;
+
+-- ----------------------------------------------------------------------------
+-- ROW LEVEL SECURITY — acesso compartilhado para Dono e Participantes
 -- ----------------------------------------------------------------------------
 alter table public.categorias enable row level security;
 alter table public.lancamentos enable row level security;
 alter table public.contas_recorrentes enable row level security;
 
-create policy "categorias: select own" on public.categorias
-  for select using (auth.uid() = user_id);
-create policy "categorias: insert own" on public.categorias
-  for insert with check (auth.uid() = user_id);
-create policy "categorias: update own" on public.categorias
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "categorias: delete own" on public.categorias
-  for delete using (auth.uid() = user_id);
+drop policy if exists "categorias: select own" on public.categorias;
+drop policy if exists "categorias: insert own" on public.categorias;
+drop policy if exists "categorias: update own" on public.categorias;
+drop policy if exists "categorias: delete own" on public.categorias;
+drop policy if exists "categorias: access shared" on public.categorias;
 
-create policy "lancamentos: select own" on public.lancamentos
-  for select using (auth.uid() = user_id);
-create policy "lancamentos: insert own" on public.lancamentos
-  for insert with check (auth.uid() = user_id);
-create policy "lancamentos: update own" on public.lancamentos
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "lancamentos: delete own" on public.lancamentos
-  for delete using (auth.uid() = user_id);
+create policy "categorias: access shared" on public.categorias
+  for all using (public.has_budget_access(user_id))
+  with check (public.has_budget_access(user_id));
 
-create policy "contas_recorrentes: select own" on public.contas_recorrentes
-  for select using (auth.uid() = user_id);
-create policy "contas_recorrentes: insert own" on public.contas_recorrentes
-  for insert with check (auth.uid() = user_id);
-create policy "contas_recorrentes: update own" on public.contas_recorrentes
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "contas_recorrentes: delete own" on public.contas_recorrentes
-  for delete using (auth.uid() = user_id);
+drop policy if exists "lancamentos: select own" on public.lancamentos;
+drop policy if exists "lancamentos: insert own" on public.lancamentos;
+drop policy if exists "lancamentos: update own" on public.lancamentos;
+drop policy if exists "lancamentos: delete own" on public.lancamentos;
+drop policy if exists "lancamentos: access shared" on public.lancamentos;
+
+create policy "lancamentos: access shared" on public.lancamentos
+  for all using (public.has_budget_access(user_id))
+  with check (public.has_budget_access(user_id));
+
+drop policy if exists "contas_recorrentes: select own" on public.contas_recorrentes;
+drop policy if exists "contas_recorrentes: insert own" on public.contas_recorrentes;
+drop policy if exists "contas_recorrentes: update own" on public.contas_recorrentes;
+drop policy if exists "contas_recorrentes: delete own" on public.contas_recorrentes;
+drop policy if exists "contas_recorrentes: access shared" on public.contas_recorrentes;
+
+create policy "contas_recorrentes: access shared" on public.contas_recorrentes
+  for all using (public.has_budget_access(user_id))
+  with check (public.has_budget_access(user_id));
+
+-- ----------------------------------------------------------------------------
+-- PARTICIPANTES DO ORÇAMENTO
+-- ----------------------------------------------------------------------------
+create table if not exists public.participantes (
+  id text primary key,
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  owner_email text,
+  email text not null,
+  senha text not null,
+  status text not null default 'ativo',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_participantes_owner on public.participantes (owner_id);
+create index if not exists idx_participantes_email on public.participantes (email);
+
+alter table public.participantes enable row level security;
+
+drop policy if exists "participantes: select own" on public.participantes;
+drop policy if exists "participantes: insert own" on public.participantes;
+drop policy if exists "participantes: update own" on public.participantes;
+drop policy if exists "participantes: delete own" on public.participantes;
+drop policy if exists "participantes: access shared" on public.participantes;
+
+create policy "participantes: access shared" on public.participantes
+  for all using (public.has_budget_access(owner_id))
+  with check (public.has_budget_access(owner_id));
+
+drop trigger if exists trg_participantes_updated on public.participantes;
+create trigger trg_participantes_updated
+  before update on public.participantes
+  for each row execute function public.set_updated_at();
 
 -- ----------------------------------------------------------------------------
 -- STORAGE — comprovantes de pagamento
@@ -132,6 +192,8 @@ create policy "contas_recorrentes: delete own" on public.contas_recorrentes
 insert into storage.buckets (id, name, public)
 values ('comprovantes', 'comprovantes', true)
 on conflict (id) do nothing;
+
+drop policy if exists "comprovantes: access own" on storage.objects;
 
 create policy "comprovantes: access own"
   on storage.objects

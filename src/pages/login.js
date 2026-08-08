@@ -1,16 +1,16 @@
-// View: login / cadastro
-export function loginPage() {
+// Página: login / cadastro
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
+
+function loginPage() {
   return {
     mode: 'entrar', // 'entrar' | 'criar'
     email: '',
     senha: '',
+    mostrarSenha: false,
     erro: '',
     loading: false,
-    demoAvailable: true,
 
-    get titulo() {
-      return this.mode === 'entrar' ? 'Entrar' : 'Criar conta';
-    },
     get botao() {
       return this.mode === 'entrar' ? 'Entrar' : 'Criar conta gratuita';
     },
@@ -53,3 +53,6 @@ export function loginPage() {
     },
   };
 }
+
+Alpine.data('page', () => loginPage());
+startApp({ requireAuth: false });

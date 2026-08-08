@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="emerald">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Lançamentos · Boleto Pago</title>
+    <meta
+      name="description"
+      content="Boleto Pago — controle de finanças pessoais: receitas, despesas e boletos, com suporte offline."
+    />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <style>
+      /* CSS crítico: evita flash de conteúdo sem estilo enquanto o bundle carrega */
+      [x-cloak] {
+        display: none !important;
+      }
+      html {
+        background-color: #f0fdf4;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #0f172a;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-base-100">
+    <div id="shell-root" x-data="shell()"></div>
+
+    <div id="content" class="lg:pl-64">
+      <main
+        id="view"
+        x-cloak
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-32 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        x-data="page"
+      >
+        <section class="space-y-5">
+          <!-- cabeçalho -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight lg:text-3xl">Lançamentos</h2>
+              <p class="text-sm opacity-60">Registre e acompanhe suas entradas e saídas</p>
+            </div>
+            <button class="btn btn-primary btn-sm w-full sm:w-auto gap-2 font-semibold shadow-md shadow-primary/20" @click="novo()">
+              <i class="fa-solid fa-plus text-sm"></i>
+              Novo lançamento
+            </button>
+          </div>
+
+          <!-- filtros -->
+          <div class="card border border-base-300 bg-base-100 shadow-sm overflow-visible">
+            <div class="card-body gap-3 p-3 sm:p-4">
+              <!-- Linha 1: Seletor de Mês + Botão Voltar Mês Atual + Tabs (Tipo) -->
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                
+                <!-- Seletor de mês estilizado + Botão de Retorno ao Mês Atual -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0 flex-1">
+                  <!-- Seletor de mês com setas -->
+                  <div class="join w-full sm:w-auto shadow-xs border border-base-300 rounded-xl overflow-hidden bg-base-200/40">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost join-item px-3 border-r border-base-300/60 hover:bg-base-200 z-20"
+                      @click.stop="mesAnterior()"
+                      :disabled="!filtroMesAtivo"
+                      title="Mês anterior"
+                      aria-label="Mês anterior"
+                    >
+                      <i class="fa-solid fa-chevron-left text-sm font-bold"></i>
+                    </button>
+
+                    <!-- Gatilho de mês customizado + input month transparente -->
+                    <div
+                      class="relative flex-1 sm:w-48 flex items-center justify-center px-3 py-1 bg-base-100 cursor-pointer group hover:bg-base-200/50 transition-colors overflow-hidden"
+                      @click="abrirSeletorMes($event)"
+                    >
+                      <div class="flex items-center gap-2 text-xs font-extrabold truncate select-none pointer-events-none z-0">
+                        <i class="fa-solid fa-calendar-day text-primary text-xs shrink-0"></i>
+                        <span x-text="filtroMesAtivo ? mesFormatado : 'Todos os meses'" class="truncate"></span>
+                      </div>
+                      <input
+                        type="month"
+                        x-model="filtroMes"
+                        class="clean-month-input z-10"
+                        :disabled="!filtroMesAtivo"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost join-item px-3 border-l border-base-300/60 hover:bg-base-200 z-20"
+                      @click.stop="proximoMes()"
+                      :disabled="!filtroMesAtivo"
+                      title="Próximo mês"
+                      aria-label="Próximo mês"
+                    >
+                      <i class="fa-solid fa-chevron-right text-sm font-bold"></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-sm join-item px-3 border-l border-base-300/60 transition-colors z-20"
+                      @click.stop="alternarMesAtivo()"
+                      :class="filtroMesAtivo ? 'btn-primary text-primary-content font-bold' : 'btn-ghost opacity-60'"
+                      :title="filtroMesAtivo ? 'Filtrando por mês' : 'Exibindo todos os meses'"
+                    >
+                      <i class="fa-solid fa-calendar-days text-xs"></i>
+                    </button>
+                  </div>
+
+                  <!-- Botão "Voltar para o mês atual" (100% no mobile abaixo do seletor, com ícone e texto completo) -->
+                  <button
+                    x-show="filtroMesAtivo && !eMesAtual"
+                    x-cloak
+                    type="button"
+                    @click="irParaMesAtual()"
+                    class="btn btn-sm btn-outline btn-primary rounded-xl w-full sm:w-auto shrink-0 gap-2 font-bold shadow-xs"
+                    title="Voltar para o mês atual"
+                  >
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                    <span>Voltar para o mês atual</span>
+                  </button>
+                </div>
+
+                <!-- Tabs Segmentadas de Tipo (Todos | Despesas | Receitas) -->
+                <div class="grid grid-cols-3 gap-1 bg-base-200/80 p-1 rounded-xl text-xs font-semibold shrink-0 sm:w-64">
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'todos'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center"
+                    :class="filtroTipo === 'todos' ? 'bg-base-100 text-base-content font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'despesa'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+                    :class="filtroTipo === 'despesa' ? 'bg-error/15 text-error font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    <span class="h-2 w-2 rounded-full bg-error shrink-0"></span>
+                    <span>Despesas</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="filtroTipo = 'receita'"
+                    class="py-1.5 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5"
+                    :class="filtroTipo === 'receita' ? 'bg-success/15 text-success font-extrabold shadow-xs' : 'opacity-60 hover:opacity-100'"
+                  >
+                    <span class="h-2 w-2 rounded-full bg-success shrink-0"></span>
+                    <span>Receitas</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Linha 2: Busca por texto + Categoria -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- Campo de Busca -->
+                <div class="relative flex items-center">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 text-xs opacity-50 pointer-events-none"></i>
+                  <input
+                    type="search"
+                    x-model="busca"
+                    class="input input-sm input-bordered pl-8 pr-8 w-full text-sm placeholder:opacity-50 font-medium"
+                    placeholder="Buscar por descrição ou categoria…"
+                  />
+                  <button
+                    x-show="busca"
+                    x-cloak
+                    type="button"
+                    @click="busca = ''"
+                    class="absolute right-2.5 text-xs opacity-40 hover:opacity-100 p-1"
+                    title="Limpar busca"
+                  >
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                <!-- Dropdown de Categorias -->
+                <div class="relative">
+                  <select x-model="filtroCategoria" class="select select-sm select-bordered w-full font-medium text-xs sm:text-sm">
+                    <option value="todas">Todas as categorias</option>
+                    <template x-for="c in categoriasFiltro" :key="c.id">
+                      <option :value="c.id" x-text="c.nome"></option>
+                    </template>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Linha 3 (opcional): Barra de Filtros Ativos / Limpeza Rápida -->
+              <div x-show="temFiltroAtivo" x-cloak class="flex items-center justify-between pt-1 border-t border-base-200/80 text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-semibold opacity-60">Filtros aplicados:</span>
+                  <span x-show="!filtroMesAtivo" class="badge badge-xs badge-ghost font-medium">Todos os meses</span>
+                  <span x-show="filtroTipo !== 'todos'" class="badge badge-xs font-bold" :class="filtroTipo === 'despesa' ? 'badge-error text-white' : 'badge-success text-white'" x-text="filtroTipo === 'despesa' ? 'Apenas Despesas' : 'Apenas Receitas'"></span>
+                  <span x-show="filtroCategoria !== 'todas'" class="badge badge-xs badge-primary font-medium" x-text="catName(filtroCategoria)"></span>
+                  <span x-show="busca.trim()" class="badge badge-xs badge-neutral font-mono" x-text="'&quot;' + busca.trim() + '&quot;'"></span>
+                </div>
+                <button
+                  type="button"
+                  @click="limparFiltros()"
+                  class="btn btn-link btn-xs text-error font-semibold no-underline hover:underline p-0 shrink-0 flex items-center gap-1"
+                >
+                  <i class="fa-solid fa-rotate-left text-[10px]"></i> Limpar tudo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- resumo do filtro -->
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-base-200/60 border border-base-300/60 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-base-content/80" x-text="filtrados.length + (filtrados.length === 1 ? ' lançamento' : ' lançamentos')"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+              <span class="opacity-60 font-medium text-xs">Saldo do período:</span>
+              <span class="tabular-nums" :class="totalFiltrado >= 0 ? 'text-success font-extrabold' : 'text-error font-extrabold'" x-text="brl(totalFiltrado)"></span>
+            </div>
+          </div>
+
+          <!-- estado vazio -->
+          <div x-show="!filtrados.length" x-cloak class="card border border-dashed border-base-300 bg-base-100">
+            <div class="card-body flex flex-col items-center gap-2 py-14 text-center opacity-60">
+              <i class="fa-solid fa-inbox text-4xl text-base-content/40"></i>
+              <p class="font-semibold text-base">Nenhum lançamento encontrado</p>
+              <p class="text-sm max-w-sm">Nenhum resultado para os filtros selecionados ou nenhuma movimentação registrada.</p>
+              <button class="btn btn-primary btn-sm mt-2 gap-1.5" @click="novo()">
+                <i class="fa-solid fa-plus text-xs"></i> Criar lançamento
+              </button>
+            </div>
+          </div>
+
+          <!-- lista agrupada por data -->
+          <div class="space-y-4" x-show="filtrados.length">
+            <template x-for="g in grupos" :key="g.data">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between px-1.5 pt-1">
+                  <p class="text-xs font-bold text-base-content/75 flex items-center gap-1.5">
+                    <i class="fa-regular fa-calendar text-[11px] opacity-60"></i>
+                    <span x-text="formatGroupHeader(g.data) || g.data"></span>
+                  </p>
+                  <p class="text-xs font-bold tabular-nums" :class="g.total >= 0 ? 'text-success' : 'text-error'" x-text="brl(g.total)"></p>
+                </div>
+
+                <div class="card border border-base-300 bg-base-100 shadow-xs overflow-visible">
+                  <ul class="divide-y divide-base-300/50 overflow-visible">
+                    <template x-for="l in g.items" :key="l.id">
+                      <li class="flex items-center justify-between gap-3 px-3.5 py-3 hover:bg-base-200/40 transition-colors overflow-visible">
+                        <!-- Lado Esquerdo: Ícone + Info em 3 linhas -->
+                        <div class="flex items-start gap-3 min-w-0 flex-1">
+                          <span
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs self-center"
+                            :style="'background-color:' + catColor(l.categoria_id)"
+                          >
+                            <i :class="fa(catIcon(l.categoria_id))" class="text-base"></i>
+                          </span>
+
+                          <div class="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
+                            <!-- Linha 1: Título -->
+                            <p class="truncate text-xs sm:text-sm font-extrabold text-base-content" x-text="l.descricao || 'Lançamento'"></p>
+
+                            <!-- Linha 2: Categoria -->
+                            <p class="truncate text-xs opacity-75 font-medium" x-text="catName(l.categoria_id)"></p>
+
+                            <!-- Linha 3: Forma de Pagamento (entre Categoria e Recorrência) -->
+                            <template x-if="l.forma_pagamento">
+                              <p class="truncate text-[11px] opacity-50 flex items-center gap-1 font-normal">
+                                <i class="fa-solid fa-credit-card text-[9px] opacity-70"></i>
+                                <span x-text="l.forma_pagamento"></span>
+                              </p>
+                            </template>
+
+                            <!-- Linha 4: Recorrência (se houver) -->
+                            <template x-if="l.recorrencia">
+                              <div class="pt-0.5">
+                                <span class="badge badge-xs badge-ghost text-[10px] font-semibold px-1.5 py-0.5" x-text="l.recorrencia === 'mensal' ? 'Mensal' : 'Anual'"></span>
+                              </div>
+                            </template>
+                          </div>
+                        </div>
+
+                        <!-- Lado Direito: Valor + Pill de Status + Menu -->
+                        <div class="flex shrink-0 items-center gap-2">
+                          <div class="flex flex-col items-end gap-1 text-right">
+                            <!-- Linha 1: Valor -->
+                            <p
+                              class="text-xs sm:text-sm font-black tabular-nums"
+                              :class="l.tipo === 'receita' ? 'text-success' : 'text-error'"
+                              x-text="(l.tipo === 'receita' ? '+' : '−') + ' ' + brl(l.valor)"
+                            ></p>
+
+                            <!-- Linha 2: Tipo / Status -->
+                            <button
+                              type="button"
+                              class="badge badge-xs py-1.5 px-2 font-bold text-[10px] gap-1 cursor-pointer transition-all border"
+                              :class="l.pago 
+                                ? 'bg-success/10 text-success border-success/30 hover:bg-success/20' 
+                                : (l.tipo === 'receita' 
+                                    ? 'bg-primary/10 text-primary border-primary/30 hover:bg-primary/20' 
+                                    : 'bg-error/10 text-error border-error/30 hover:bg-error/20')"
+                              @click.stop="togglePago(l)"
+                              :title="l.pago ? 'Clique para marcar como pendente' : 'Clique para marcar como pago'"
+                            >
+                              <i :class="l.pago ? 'fa-solid fa-check text-[9px]' : (l.tipo === 'receita' ? 'fa-solid fa-arrow-down text-[9px]' : 'fa-solid fa-clock text-[9px]')"></i>
+                              <span x-text="l.pago ? (l.tipo === 'receita' ? 'Recebido' : 'Pago') : (l.tipo === 'receita' ? 'Receber' : 'Pagar')"></span>
+                            </button>
+                          </div>
+
+                          <!-- Menu de Ações (3 pontos) -->
+                          <div
+                            class="dropdown dropdown-end shrink-0"
+                            :class="{ 'dropdown-open': menuAbertoId === l.id }"
+                            @click.outside="if (menuAbertoId === l.id) menuAbertoId = null"
+                          >
+                            <button
+                              type="button"
+                              tabindex="0"
+                              class="btn btn-ghost btn-xs btn-circle opacity-50 hover:opacity-100"
+                              @click.stop="toggleMenu(l.id)"
+                              aria-label="Ações"
+                            >
+                              <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+                            </button>
+                            <ul tabindex="0" class="menu dropdown-content z-50 w-44 rounded-box bg-base-200 p-1.5 shadow-2xl border border-base-300">
+                              <li>
+                                <a @click.stop="openForm(l); menuAbertoId = null" class="py-2 text-xs font-medium">
+                                  <i class="fa-solid fa-pen text-xs"></i> Editar
+                                </a>
+                              </li>
+                              <li>
+                                <a @click.stop="duplicar(l); menuAbertoId = null" class="py-2 text-xs font-medium">
+                                  <i class="fa-solid fa-copy text-xs"></i> Duplicar
+                                </a>
+                              </li>
+                              <li>
+                                <a class="text-error py-2 text-xs font-medium" @click.stop="excluir(l); menuAbertoId = null">
+                                  <i class="fa-solid fa-trash text-xs"></i> Excluir
+                                </a>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- ===================== MODAL: formulário completo ===================== -->
+          <dialog id="modal-lancamento" @click.self="fecharForm()" class="modal">
+            <div class="modal-box max-w-md overflow-visible">
+              <form @submit.prevent="salvarForm()">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg font-bold" x-text="formTitulo"></h3>
+                  <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="fecharForm()" aria-label="Fechar">
+                    <i     class="fa-solid fa-xmark text-base"></i>
+                  </button>
+                </div>
+
+                <!-- tipo -->
+                <div class="mt-4 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    @click="form.tipo = 'despesa'; mudaTipoForm()"
+                    class="btn"
+                    :class="form.tipo === 'despesa' ? 'btn-error text-error-content' : 'btn-outline btn-error'"
+                  >
+                    <i     class="fa-solid fa-circle-arrow-down text-base"></i> Despesa
+                  </button>
+                  <button
+                    type="button"
+                    @click="form.tipo = 'receita'; mudaTipoForm()"
+                    class="btn"
+                    :class="form.tipo === 'receita' ? 'btn-success text-success-content' : 'btn-outline btn-success'"
+                  >
+                    <i     class="fa-solid fa-circle-arrow-up text-base"></i> Receita
+                  </button>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                  <label class="form-control w-full">
+                    <span class="label"><span class="label-text font-semibold">Valor (R$)</span></span>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      x-model="form.valorStr"
+                      @input="formatValorInput($event)"
+                      class="input input-bordered w-full tabular-nums font-semibold"
+                      placeholder="0,00"
+                      autocomplete="off"
+                    />
+                    <p class="label pb-0 pt-1 text-[11px] opacity-50" x-text="formValorDisplay"></p>
+                  </label>
+                  <label class="form-control w-full">
+                    <span class="label"><span class="label-text font-semibold">Data</span></span>
+                    <input type="date" x-model="form.data" class="input input-bordered w-full" />
+                  </label>
+                </div>
+
+                <label class="form-control mt-3 w-full">
+                  <span class="label"><span class="label-text font-semibold">Descrição</span></span>
+                  <input
+                    type="text"
+                    x-model="form.descricao"
+                    class="input input-bordered w-full"
+                    placeholder="Ex.: Supermercado, aluguel…"
+                    autocomplete="off"
+                  />
+                </label>
+
+                <div class="mt-3 grid grid-cols-2 gap-3">
+                  <div class="form-control w-full relative" x-data="{ openCat: false }">
+                    <span class="label"><span class="label-text font-semibold">Categoria</span></span>
+                    <div
+                      class="dropdown dropdown-bottom w-full"
+                      :class="{ 'dropdown-open': openCat }"
+                      @click.outside="openCat = false"
+                    >
+                      <button
+                        type="button"
+                        class="btn btn-outline border-base-300 bg-base-100 font-normal justify-between w-full h-[3rem] px-3 text-left"
+                        @click="openCat = !openCat"
+                      >
+                        <span class="flex items-center gap-2 truncate">
+                          <span class="h-2.5 w-2.5 rounded-full shrink-0" :style="'background-color:' + catColor(form.categoriaId)"></span>
+                          <span x-text="catName(form.categoriaId) || 'Selecione…'"></span>
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-xs opacity-60"></i>
+                      </button>
+                      <ul class="dropdown-content menu z-50 p-1.5 shadow-2xl bg-base-200 border border-base-300 rounded-box w-full mt-1 max-h-48 overflow-y-auto flex-nowrap">
+                        <template x-for="c in categoriasForm" :key="c.id">
+                          <li>
+                            <a
+                              @click="form.categoriaId = c.id; openCat = false"
+                              :class="form.categoriaId === c.id ? 'active font-bold' : ''"
+                              class="flex items-center justify-between py-2 text-xs"
+                            >
+                              <span class="flex items-center gap-2 truncate">
+                                <span class="h-2.5 w-2.5 rounded-full shrink-0" :style="'background-color:' + c.cor"></span>
+                                <span x-text="c.nome"></span>
+                              </span>
+                              <i x-show="form.categoriaId === c.id" class="fa-solid fa-check text-xs"></i>
+                            </a>
+                          </li>
+                        </template>
+                      </ul>
+                    </div>
+                  </div>
+                  <label class="form-control w-full">
+                    <span class="label"><span class="label-text font-semibold">Forma de pagamento</span></span>
+                    <select x-model="form.formaPagamento" class="select select-bordered w-full">
+                      <option value="">—</option>
+                      <template x-for="f in FORMAS" :key="f">
+                        <option :value="f" x-text="f"></option>
+                      </template>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="mt-3 grid grid-cols-2 gap-3">
+                  <div class="form-control w-full relative" x-data="{ openRec: false }">
+                    <span class="label"><span class="label-text font-semibold">Recorrência</span></span>
+                    <div
+                      class="dropdown dropdown-bottom w-full"
+                      :class="{ 'dropdown-open': openRec }"
+                      @click.outside="openRec = false"
+                    >
+                      <button
+                        type="button"
+                        class="btn btn-outline border-base-300 bg-base-100 font-normal justify-between w-full h-[3rem] px-3 text-left"
+                        @click="openRec = !openRec"
+                      >
+                        <span x-text="RECORRENCIAS.find(r => r.value === form.recorrencia)?.label || 'Não recorrente'"></span>
+                        <i class="fa-solid fa-chevron-down text-xs opacity-60"></i>
+                      </button>
+                      <ul class="dropdown-content menu z-50 p-1.5 shadow-2xl bg-base-200 border border-base-300 rounded-box w-full mt-1">
+                        <template x-for="r in RECORRENCIAS" :key="r.value">
+                          <li>
+                            <a
+                              @click="form.recorrencia = r.value; openRec = false"
+                              :class="form.recorrencia === r.value ? 'active font-bold' : ''"
+                              x-text="r.label"
+                            ></a>
+                          </li>
+                        </template>
+                      </ul>
+                    </div>
+                  </div>
+                  <div class="form-control w-full">
+                    <span class="label"><span class="label-text font-semibold">Status</span></span>
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-base-300 px-3 py-2.5 h-[3rem]">
+                      <input type="checkbox" x-model="form.pago" class="toggle toggle-sm" :class="form.tipo === 'receita' ? 'toggle-success' : 'toggle-primary'" />
+                      <span class="text-sm" x-text="form.tipo === 'receita' ? 'Recebido' : 'Pago'"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <label class="form-control mt-3 w-full">
+                  <span class="label"><span class="label-text font-semibold">Observação</span></span>
+                  <textarea x-model="form.observacao" class="textarea textarea-bordered w-full" rows="2" placeholder="Opcional…"></textarea>
+                </label>
+
+                <!-- anexo -->
+                <div class="mt-3">
+                  <span class="label pb-1"><span class="label-text font-semibold">Comprovante</span></span>
+                  <div x-show="!form.anexoUrl" x-cloak>
+                    <label
+                      class="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed border-base-300 py-4 text-center text-xs opacity-70 hover:opacity-100"
+                    >
+                      <span x-show="anexoCarregando" class="loading loading-spinner loading-sm text-primary"></span>
+                      <template x-if="!anexoCarregando">
+                        <span class="flex flex-col items-center gap-1">
+                          <i     class="fa-solid fa-paperclip text-xl"></i>
+                          <span>Toque para anexar foto do comprovante</span>
+                        </span>
+                      </template>
+                      <input type="file" accept="image/*" class="hidden" @change="onAnexoSelecionado($event)" />
+                    </label>
+                  </div>
+                  <div x-show="form.anexoUrl" x-cloak class="flex items-center gap-3 rounded-lg border border-base-300 p-2">
+                    <img :src="form.anexoUrl"  class="text-base rounded-lg object-cover" alt="Comprovante" />
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-medium" x-text="form.anexoNome || 'Comprovante anexado'"></p>
+                      <a :href="form.anexoUrl" target="_blank" rel="noopener" class="link link-primary text-xs">Ver comprovante</a>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle" @click="removerAnexo()" aria-label="Remover anexo">
+                      <i     class="fa-solid fa-trash text-base"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <p x-show="formErro" x-cloak class="alert alert-error mt-3 py-2 text-sm" x-text="formErro"></p>
+
+                <div class="modal-action">
+                  <button type="button" class="btn btn-ghost" @click="fecharForm()">Cancelar</button>
+                  <button type="submit" class="btn btn-primary" :disabled="!podeSalvar">
+                    <span x-show="formSalvando" x-cloak class="loading loading-spinner loading-sm"></span>
+                    <i x-show="!formSalvando"     class="fa-solid fa-check text-base"></i>
+                    Salvar
+                  </button>
+                </div>
+              </form>
+            </div>
+          </dialog>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/pages/lancamentos.js"></script>
+  </body>
+</html>

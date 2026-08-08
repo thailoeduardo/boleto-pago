@@ -2,7 +2,6 @@
 import Alpine from 'alpinejs';
 import { centsToBRPlain } from '../utils/money.js';
 import { todayISO } from '../utils/date.js';
-import { refreshIcons } from '../utils/icons.js';
 
 Alpine.data('quickEntry', () => ({
   tipo: 'despesa',
@@ -30,7 +29,6 @@ Alpine.data('quickEntry', () => ({
       if (v) {
         this.reset();
         if (typeof d.showModal === 'function' && !d.open) d.showModal();
-        this.$nextTick(refreshIcons);
       } else if (typeof d.close === 'function') {
         d.close();
       }

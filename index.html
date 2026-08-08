@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Boleto Pago</title>
+    <title>Dashboard · Boleto Pago</title>
     <meta
       name="description"
-      content="Boleto Pago — controle de finanças pessoais: receitas, despesas, boletos e lembretes de vencimento, com suporte offline."
+      content="Boleto Pago — controle de finanças pessoais: receitas, despesas e boletos, com suporte offline."
     />
     <meta name="theme-color" content="#10b981" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -15,285 +15,263 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
+    <style>
+      /* CSS crítico: evita flash de conteúdo sem estilo enquanto o bundle carrega */
+      [x-cloak] {
+        display: none !important;
+      }
+      html {
+        background-color: #f0fdf4;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background-color: #0f172a;
+        }
+      }
+    </style>
   </head>
   <body class="min-h-screen bg-base-100">
-    <div id="app" x-data="shell()" x-cloak>
-      <!-- ================= SIDEBAR (desktop) ================= -->
-      <aside
-        x-show="user"
-        x-cloak
-        class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-base-300 bg-base-100 lg:flex"
-      >
-        <div class="flex items-center gap-3 px-5 py-5">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-content shadow-sm"
-          >
-            <i data-lucide="CheckCircle2" class="h-5 w-5"></i>
-          </div>
-          <div>
-            <p class="text-base font-bold leading-tight">Boleto Pago</p>
-            <p class="text-[11px] opacity-60">Finanças pessoais</p>
-          </div>
-        </div>
+    <!-- shell compartilhado: sidebar, header mobile, bottom nav, FAB, modais, toasts -->
+    <div id="shell-root" x-data="shell()"></div>
 
-        <nav class="menu flex-1 gap-1 px-3 text-sm">
-          <template x-for="item in navItems" :key="item.path">
-            <a
-              href="#"
-              @click.prevent="navigate(item.path)"
-              class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors"
-              :class="isActive(item.path) ? 'bg-primary/10 font-semibold text-primary' : 'opacity-70 hover:bg-base-200'"
-            >
-              <i :data-lucide="item.icon" class="h-5 w-5"></i>
-              <span x-text="item.label"></span>
-            </a>
+    <div id="content" class="lg:pl-64">
+      <main
+        id="view"
+        x-cloak
+        class="mx-auto min-h-screen max-w-5xl px-4 pb-36 pt-4 lg:px-8 lg:pb-16 lg:pt-6"
+        x-data="page"
+      >
+        <section class="space-y-6">
+          <template x-if="!$store.data.ready">
+            <div class="flex flex-col items-center justify-center gap-3 py-28 text-center opacity-60">
+              <span class="loading loading-spinner loading-lg text-primary"></span>
+              <p class="text-sm">Carregando suas finanças…</p>
+            </div>
           </template>
-        </nav>
 
-        <div class="border-t border-base-300 p-4">
-          <div class="flex items-center gap-3">
-            <div class="avatar placeholder">
-              <div
-                class="flex h-9 w-9 items-center justify-center rounded-full bg-neutral text-sm font-bold text-neutral-content"
-                x-text="initials"
-              ></div>
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold" x-text="user?.email"></p>
-              <p class="flex items-center gap-1 text-[11px] opacity-60">
-                <i
-                  data-lucide="Wifi"
-                  x-show="online"
-                  x-cloak
-                  class="h-3 w-3 text-success"
-                ></i>
-                <i
-                  data-lucide="WifiOff"
-                  x-show="!online"
-                  x-cloak
-                  class="h-3 w-3 text-error"
-                ></i>
-                <span x-text="online ? 'Online' : 'Offline'"></span>
-                <span x-show="pendingSync > 0" x-cloak class="text-warning" x-text="'· ' + pendingSync + ' pendentes'"></span>
-              </p>
-            </div>
-            <button class="btn btn-ghost btn-sm btn-circle" @click="signOut()" title="Sair" aria-label="Sair">
-              <i data-lucide="LogOut" class="h-4 w-4"></i>
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <!-- ================= CONTEÚDO ================= -->
-      <div :class="user ? 'lg:pl-64' : ''">
-        <header
-          x-show="user"
-          x-cloak
-          class="sticky top-0 z-30 flex items-center justify-between border-b border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur lg:hidden"
-        >
-          <div class="flex items-center gap-2">
-            <div
-              class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-content"
-            >
-              <i data-lucide="CheckCircle2" class="h-4 w-4"></i>
-            </div>
-            <span class="font-bold">Boleto Pago</span>
-            <span
-              x-show="!online"
-              x-cloak
-              class="badge badge-error badge-sm gap-1"
-            >
-              <i data-lucide="WifiOff" class="h-3 w-3"></i> offline
-            </span>
-          </div>
-          <div class="flex items-center gap-1">
-            <button
-              class="btn btn-ghost btn-sm btn-circle"
-              @click="toggleTheme()"
-              :title="isDark ? 'Tema claro' : 'Tema escuro'"
-              aria-label="Alternar tema"
-            >
-              <i data-lucide="Moon" x-show="!isDark" x-cloak class="h-4 w-4"></i>
-              <i data-lucide="Sun" x-show="isDark" x-cloak class="h-4 w-4"></i>
-            </button>
-          </div>
-        </header>
-
-        <main id="view" :class="viewClasses"></main>
-      </div>
-
-      <!-- ================= BOTTOM NAV (mobile) ================= -->
-      <nav x-show="user" x-cloak class="btm-nav z-40 pb-safe lg:hidden">
-        <button :class="isActive('/dashboard') && 'active'" @click.prevent="navigate('/dashboard')" aria-label="Dashboard">
-          <i data-lucide="LayoutDashboard" class="h-5 w-5"></i>
-          <span class="btm-nav-label">Início</span>
-        </button>
-        <button :class="isActive('/lancamentos') && 'active'" @click.prevent="navigate('/lancamentos')" aria-label="Lançamentos">
-          <i data-lucide="ArrowLeftRight" class="h-5 w-5"></i>
-          <span class="btm-nav-label">Extrato</span>
-        </button>
-        <button :class="isActive('/contas') && 'active'" @click.prevent="navigate('/contas')" aria-label="Contas">
-          <i data-lucide="Receipt" class="h-5 w-5"></i>
-          <span class="btm-nav-label">Contas</span>
-        </button>
-        <button :class="isActive('/relatorios') && 'active'" @click.prevent="navigate('/relatorios')" aria-label="Relatórios">
-          <i data-lucide="BarChart3" class="h-5 w-5"></i>
-          <span class="btm-nav-label">Relatórios</span>
-        </button>
-        <button :class="isActive('/configuracoes') && 'active'" @click.prevent="navigate('/configuracoes')" aria-label="Configurações">
-          <i data-lucide="Settings" class="h-5 w-5"></i>
-          <span class="btm-nav-label">Ajustes</span>
-        </button>
-      </nav>
-
-      <!-- ================= FAB ================= -->
-      <button
-        x-show="user"
-        x-cloak
-        @click="$store.ui.quickOpen = true"
-        class="btn btn-primary btn-circle fixed bottom-24 right-4 z-40 h-14 w-14 shadow-lg shadow-primary/30 transition-transform active:scale-95 lg:bottom-8 lg:right-8"
-        aria-label="Novo lançamento"
-      >
-        <i data-lucide="Plus" class="h-6 w-6"></i>
-      </button>
-
-      <!-- ================= MODAL: entrada rápida ================= -->
-      <dialog x-data="quickEntry()" @click.self="close()" class="modal">
-        <div class="modal-box max-w-md">
-          <form @submit.prevent="save()">
-            <div class="flex items-center justify-between">
-              <h3 class="text-lg font-bold">Novo lançamento</h3>
-              <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="close()" aria-label="Fechar">
-                <i data-lucide="X" class="h-4 w-4"></i>
-              </button>
-            </div>
-
-            <div class="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                @click="tipo = 'despesa'"
-                class="btn"
-                :class="tipo === 'despesa' ? 'btn-error text-error-content' : 'btn-outline btn-error'"
-              >
-                <i data-lucide="ArrowDownCircle" class="h-4 w-4"></i> Despesa
-              </button>
-              <button
-                type="button"
-                @click="tipo = 'receita'"
-                class="btn"
-                :class="tipo === 'receita' ? 'btn-success text-success-content' : 'btn-outline btn-success'"
-              >
-                <i data-lucide="ArrowUpCircle" class="h-4 w-4"></i> Receita
-              </button>
-            </div>
-
-            <div class="mt-5 text-center">
-              <p
-                class="text-5xl font-extrabold tabular-nums tracking-tight"
-                :class="tipo === 'despesa' ? 'text-error' : 'text-success'"
-              >
-                <span class="text-2xl font-semibold opacity-50">R$</span>
-                <span x-text="displayValue"></span>
-              </p>
-
-              <div class="mx-auto mt-4 grid max-w-xs grid-cols-3 gap-1.5">
-                <template x-for="n in ['1','2','3','4','5','6','7','8','9']" :key="n">
-                  <button
-                    type="button"
-                    class="keypad-btn btn btn-lg btn-ghost h-14 text-lg font-semibold"
-                    @click="press(n)"
-                    x-text="n"
-                  ></button>
-                </template>
-                <button type="button" class="keypad-btn btn btn-lg btn-ghost h-14 text-sm font-semibold opacity-70" @click="press('00')">00</button>
-                <button type="button" class="keypad-btn btn btn-lg btn-ghost h-14 text-lg font-semibold" @click="press('0')">0</button>
-                <button type="button" class="keypad-btn btn btn-lg btn-ghost h-14 text-lg" @click="backspace()" aria-label="Apagar dígito">
-                  <i data-lucide="Delete" class="h-5 w-5"></i>
+          <template x-if="$store.data.ready">
+            <div class="space-y-6">
+              <!-- cabeçalho -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-xl font-bold lg:text-2xl">Olá! 👋</h2>
+                  <p class="text-sm opacity-60">
+                    Mês de <span class="font-semibold" x-text="formatMonthBR(mes)"></span>
+                  </p>
+                </div>
+                <button class="btn btn-ghost btn-sm" @click="$store.data.refreshFromCloud()" title="Sincronizar">
+                  <i     class="fa-solid fa-rotate text-base"></i>
+                  Sincronizar
                 </button>
               </div>
+
+              <!-- saldo -->
+              <div class="card bg-primary text-primary-content shadow-lg shadow-primary/20">
+                <div class="card-body p-6">
+                  <div class="flex items-center justify-between">
+                    <p class="flex items-center gap-2 text-sm opacity-80">
+                      <i     class="fa-solid fa-wallet text-base"></i> Saldo atual
+                    </p>
+                    <span class="badge badge-ghost badge-sm" x-text="$store.auth.demoMode ? 'Demo' : 'Nuvem'"></span>
+                  </div>
+                  <p class="mt-1 text-4xl font-extrabold tabular-nums tracking-tight" x-text="saldoBRL"></p>
+                  <p class="mt-1 text-xs opacity-80" x-text="saldoHint"></p>
+                </div>
+              </div>
+
+              <!-- receitas x despesas do mês -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="card border border-base-300 bg-base-100 shadow-sm">
+                  <div class="card-body gap-1 p-4">
+                    <p class="flex items-center gap-1.5 text-xs opacity-70">
+                      <i     class="fa-solid fa-arrow-trend-up text-base"></i> Receitas
+                    </p>
+                    <p class="text-lg font-bold tabular-nums text-success" x-text="receitasMesBRL"></p>
+                    <p
+                      class="text-[11px]"
+                      :class="receitasDelta !== null && receitasDelta < 0 ? 'text-error' : 'text-success'"
+                      x-text="deltaTexto(receitasMes, receitasAnterior, receitasDelta)"
+                    ></p>
+                  </div>
+                </div>
+                <div class="card border border-base-300 bg-base-100 shadow-sm">
+                  <div class="card-body gap-1 p-4">
+                    <p class="flex items-center gap-1.5 text-xs opacity-70">
+                      <i     class="fa-solid fa-arrow-trend-down text-base"></i> Despesas
+                    </p>
+                    <p class="text-lg font-bold tabular-nums text-error" x-text="despesasMesBRL"></p>
+                    <p
+                      class="text-[11px]"
+                      :class="despesasDelta !== null && despesasDelta > 0 ? 'text-error' : 'text-success'"
+                      x-text="deltaTexto(despesasMes, despesasAnterior, despesasDelta)"
+                    ></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- vencidas -->
+              <div x-show="vencidas.length" x-cloak>
+                <h3 class="mb-2 flex items-center gap-2 text-sm font-bold">
+                  <i     class="fa-solid fa-triangle-exclamation text-base"></i>
+                  Vencidas
+                  <span class="badge badge-error badge-sm" x-text="vencidas.length"></span>
+                </h3>
+                <div class="card border border-error/30 bg-error/5 shadow-sm overflow-visible">
+                  <ul class="divide-y divide-base-300/60 overflow-visible">
+                    <template x-for="l in vencidas" :key="l.id">
+                      <li class="flex items-center gap-3 px-4 py-3 overflow-visible">
+                        <span
+                          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+                          :style="'background-color:' + catColor(l.categoria_id)"
+                        >
+                          <i  :class="fa(catIcon(l.categoria_id))"  class="text-base"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm font-medium" x-text="l.descricao || 'Lançamento'"></p>
+                          <p class="text-[11px] opacity-60" x-text="catName(l.categoria_id) + ' · ' + fullDate(l.data)"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <div class="text-right">
+                            <p class="text-sm font-bold tabular-nums text-error" x-text="brl(l.valor)"></p>
+                            <button class="btn btn-xs btn-error mt-1" @click="togglePago(l)">
+                              <i     class="fa-solid fa-circle-check text-xs"></i> Paguei!
+                            </button>
+                          </div>
+                          <!-- menu de ações -->
+                          <div
+                            class="dropdown dropdown-end shrink-0"
+                            :class="{ 'dropdown-open': menuAbertoId === l.id }"
+                            @click.outside="if (menuAbertoId === l.id) menuAbertoId = null"
+                          >
+                            <button
+                              type="button"
+                              tabindex="0"
+                              class="btn btn-ghost btn-xs btn-circle opacity-70 hover:opacity-100"
+                              @click.stop="toggleMenu(l.id)"
+                              aria-label="Ações"
+                            >
+                              <i class="fa-solid fa-ellipsis-vertical text-base"></i>
+                            </button>
+                            <ul tabindex="0" class="menu dropdown-content z-50 w-44 rounded-box bg-base-200 p-1 shadow-xl">
+                              <li>
+                                <a @click.stop="togglePago(l); menuAbertoId = null">
+                                  <i class="fa-solid fa-check text-base"></i> <span x-text="l.pago ? 'Marcar pendente' : 'Marcar pago'"></span>
+                                </a>
+                              </li>
+                              <li>
+                                <a class="text-error" @click.stop="excluir(l); menuAbertoId = null">
+                                  <i class="fa-solid fa-trash text-base"></i> Excluir
+                                </a>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- a vencer -->
+              <div>
+                <h3 class="mb-2 flex items-center gap-2 text-sm font-bold">
+                  <i     class="fa-solid fa-calendar-days text-base"></i>
+                  A vencer (30 dias)
+                  <span class="badge badge-primary badge-sm" x-text="aVencer.length"></span>
+                </h3>
+
+                <div x-show="!aVencer.length" class="card border border-dashed border-base-300 bg-base-100">
+                  <div class="card-body flex flex-col items-center gap-2 py-8 text-center opacity-60">
+                    <i     class="fa-solid fa-champagne-glasses text-3xl"></i>
+                    <p class="text-sm">Nenhuma conta para pagar nos próximos 30 dias 🎉</p>
+                  </div>
+                </div>
+
+                <div x-show="aVencer.length" class="card border border-base-300 bg-base-100 shadow-sm overflow-visible">
+                  <ul class="divide-y divide-base-300/60 overflow-visible">
+                    <template x-for="l in aVencer" :key="l.id">
+                      <li class="flex items-center gap-3 px-4 py-3 overflow-visible">
+                        <span
+                          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+                          :style="'background-color:' + catColor(l.categoria_id)"
+                        >
+                          <i  :class="fa(catIcon(l.categoria_id))"  class="text-base"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm font-medium" x-text="l.descricao || 'Lançamento'"></p>
+                          <p class="text-[11px] opacity-60" x-text="shortDate(l.data)"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <div class="text-right">
+                            <p class="text-sm font-bold tabular-nums" x-text="brl(l.valor)"></p>
+                            <span class="badge mt-1" :class="urgency(l).cls" x-text="urgency(l).label"></span>
+                          </div>
+                          <!-- menu de ações -->
+                          <div
+                            class="dropdown dropdown-end shrink-0"
+                            :class="{ 'dropdown-open': menuAbertoId === l.id }"
+                            @click.outside="if (menuAbertoId === l.id) menuAbertoId = null"
+                          >
+                            <button
+                              type="button"
+                              tabindex="0"
+                              class="btn btn-ghost btn-xs btn-circle opacity-70 hover:opacity-100"
+                              @click.stop="toggleMenu(l.id)"
+                              aria-label="Ações"
+                            >
+                              <i class="fa-solid fa-ellipsis-vertical text-base"></i>
+                            </button>
+                            <ul tabindex="0" class="menu dropdown-content z-50 w-44 rounded-box bg-base-200 p-1 shadow-xl">
+                              <li>
+                                <a @click.stop="togglePago(l); menuAbertoId = null">
+                                  <i class="fa-solid fa-check text-base"></i> <span x-text="l.pago ? 'Marcar pendente' : 'Marcar pago'"></span>
+                                </a>
+                              </li>
+                              <li>
+                                <a class="text-error" @click.stop="excluir(l); menuAbertoId = null">
+                                  <i class="fa-solid fa-trash text-base"></i> Excluir
+                                </a>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- gráficos -->
+              <div class="grid gap-4 lg:grid-cols-2">
+                <div class="card border border-base-300 bg-base-100 shadow-sm">
+                  <div class="card-body">
+                    <h3 class="flex items-center gap-2 text-sm font-bold">
+                      <i     class="fa-solid fa-chart-pie text-base"></i>
+                      Despesas por categoria
+                    </h3>
+                    <div class="chart-wrap mt-2">
+                      <canvas id="chart-pie" aria-label="Gráfico de despesas por categoria" role="img"></canvas>
+                    </div>
+                  </div>
+                </div>
+                <div class="card border border-base-300 bg-base-100 shadow-sm">
+                  <div class="card-body">
+                    <h3 class="flex items-center gap-2 text-sm font-bold">
+                      <i     class="fa-solid fa-chart-column text-base"></i>
+                      Últimos 6 meses
+                    </h3>
+                    <div class="chart-wrap mt-2">
+                      <canvas id="chart-bars" aria-label="Gráfico de receitas e despesas dos últimos 6 meses" role="img"></canvas>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-
-            <div class="mt-5 flex w-full flex-col gap-2">
-              <label class="label pb-0 pt-0">
-                <span class="label-text font-semibold">Descrição</span>
-              </label>
-              <input
-                type="text"
-                x-model="descricao"
-                class="input input-bordered w-full"
-                placeholder="Ex.: Supermercado, salário…"
-                autocomplete="off"
-              />
-            </div>
-
-            <div class="mt-3 flex w-full flex-col gap-1">
-              <label class="label pb-0 pt-0">
-                <span class="label-text font-semibold">Categoria</span>
-              </label>
-              <select x-model="categoriaId" class="select select-bordered w-full">
-                <template x-for="cat in categoriasByTipo" :key="cat.id">
-                  <option :value="cat.id" x-text="cat.nome"></option>
-                </template>
-              </select>
-            </div>
-
-            <div class="modal-action">
-              <button type="button" class="btn btn-ghost" @click="close()">Cancelar</button>
-              <button type="submit" class="btn btn-primary" :disabled="saving || !canSave">
-                <span x-show="saving" x-cloak class="loading loading-spinner loading-sm"></span>
-                <i data-lucide="Check" x-show="!saving" class="h-4 w-4"></i>
-                Salvar
-              </button>
-            </div>
-          </form>
-        </div>
-      </dialog>
-
-      <!-- ================= MODAL: confirmação ================= -->
-      <dialog x-data="confirmBox()" @click.self="resolve(false)" class="modal">
-        <div class="modal-box max-w-sm">
-          <h3 class="flex items-center gap-2 text-lg font-bold">
-            <i
-              :data-lucide="state?.danger ? 'AlertTriangle' : 'HelpCircle'"
-              class="h-5 w-5"
-              :class="state?.danger ? 'text-error' : 'text-primary'"
-            ></i>
-            <span x-text="state?.title || ''"></span>
-          </h3>
-          <p class="mt-2 text-sm opacity-70" x-text="state?.message || ''"></p>
-          <div class="modal-action">
-            <button class="btn btn-ghost" @click="resolve(false)">Cancelar</button>
-            <button
-              class="btn"
-              :class="state?.danger ? 'btn-error' : 'btn-primary'"
-              @click="resolve(true)"
-            >
-              <span x-text="state?.confirmText || 'Confirmar'"></span>
-            </button>
-          </div>
-        </div>
-      </dialog>
-
-      <!-- ================= TOASTS ================= -->
-      <div class="toast toast-top toast-center z-[70] w-full max-w-sm px-4">
-        <template x-for="t in $store.ui.toasts" :key="t.id">
-          <div
-            x-show="t.visible"
-            x-cloak
-            class="alert w-full shadow-lg"
-            :class="t.typeClass"
-            x-transition:enter="transition ease-out duration-300"
-            x-transition:enter-start="opacity-0 -translate-y-3"
-            x-transition:enter-end="opacity-100 translate-y-0"
-            x-transition:leave="transition ease-in duration-200"
-            x-transition:leave-end="opacity-0 -translate-y-3"
-          >
-            <i :data-lucide="t.icon" class="h-5 w-5 shrink-0" x-effect="refreshIcons()"></i>
-            <span class="text-sm" x-text="t.message"></span>
-          </div>
-        </template>
-      </div>
+          </template>
+        </section>
+      </main>
     </div>
-    <script type="module" src="/src/main.js"></script>
+
+    <script type="module" src="/src/pages/dashboard.js"></script>
   </body>
 </html>

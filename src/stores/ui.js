@@ -10,7 +10,6 @@ const TOAST_TYPES = {
 };
 
 Alpine.store('ui', {
-  route: '/dashboard',
   online: navigator.onLine,
   quickOpen: false,
   toasts: [],
@@ -40,7 +39,9 @@ Alpine.store('ui', {
     this.setTheme(this.isDark ? 'light' : 'dark');
   },
 
-  init() {
+  // mesmo cuidado do store auth: o Alpine invoca `init()` automaticamente no
+  // registro; aqui usamos um nome explícito chamado pelo boot.
+  setup() {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
       if (this.theme === 'auto') this.applyTheme();
     });

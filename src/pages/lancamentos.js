@@ -1,14 +1,17 @@
-// View: Lançamentos (extrato)
-import { centsToBRL, parseBRLToCents } from '../utils/money.js';
+// Página: Lançamentos (extrato)
+import Alpine from 'alpinejs';
+import { startApp } from './boot.js';
+import { centsToBRL, parseBRLToCents, centsToBRPlain, formatCurrencyInput } from '../utils/money.js';
 import {
   todayISO,
   currentMonthKey,
   monthKeyOf,
   formatDateBR,
   formatDateBRShort,
+  shiftMonthKey,
+  formatMonthBR,
 } from '../utils/date.js';
 import { FORMAS_PAGAMENTO, RECORRENCIAS } from '../utils/constants.js';
-import { refreshIcons } from '../utils/icons.js';
 
 const emptyForm = () => ({
   id: null,
@@ -25,7 +28,7 @@ const emptyForm = () => ({
   anexoNome: null,
 });
 
-export function lancamentosPage() {
+function lancamentosPage() {
   return {
     filtroMes: currentMonthKey(),
     filtroMesAtivo: true,
@@ -98,18 +101,102 @@ export function lancamentosPage() {
       this.filtroMesAtivo = !this.filtroMesAtivo;
     },
 
+    mesAnterior() {
+      this.filtroMes = shiftMonthKey(this.filtroMes, -1);
+      this.filtroMesAtivo = true;
+    },
+
+    proximoMes() {
+      this.filtroMes = shiftMonthKey(this.filtroMes, 1);
+      this.filtroMesAtivo = true;
+    },
+
+    get mesFormatado() {
+      return formatMonthBR(this.filtroMes);
+    },
+
+    get eMesAtual() {
+      return this.filtroMes === currentMonthKey();
+    },
+
+    get temFiltroAtivo() {
+      return (
+        this.filtroTipo !== 'todos' ||
+        this.filtroCategoria !== 'todas' ||
+        this.busca.trim() !== '' ||
+        !this.filtroMesAtivo
+      );
+    },
+
+    limparFiltros() {
+      this.filtroTipo = 'todos';
+      this.filtroCategoria = 'todas';
+      this.busca = '';
+      this.filtroMesAtivo = true;
+      this.filtroMes = currentMonthKey();
+    },
+
+    irParaMesAtual() {
+      this.filtroMes = currentMonthKey();
+      this.filtroMesAtivo = true;
+    },
+
+    abrirSeletorMes(e) {
+      const parent = e?.currentTarget?.closest('.join') || e?.currentTarget?.parentElement;
+      const input = parent?.querySelector('input[type="month"]');
+      if (input) {
+        if (typeof input.showPicker === 'function') {
+          try {
+            input.showPicker();
+          } catch {
+            input.focus();
+            input.click();
+          }
+        } else {
+          input.focus();
+          input.click();
+        }
+      }
+    },
+
+    get totalReceitasFiltrado() {
+      return this.filtrados
+        .filter((l) => l.tipo === 'receita')
+        .reduce((s, l) => s + l.valor, 0);
+    },
+
+    get totalDespesasFiltrado() {
+      return this.filtrados
+        .filter((l) => l.tipo === 'despesa')
+        .reduce((s, l) => s + l.valor, 0);
+    },
+
     /* ------------------------------ helpers ------------------------------ */
     brl(v) {
       return centsToBRL(v);
     },
-    groupDate(iso) {
-      return iso === todayISO()
-        ? 'Hoje'
-        : formatDateBRShort(iso) + ' · ' + formatDateBR(iso).slice(0, 5);
-    },
-    weekday(iso) {
-      const d = new Date(iso + 'T12:00:00');
-      return d.toLocaleDateString('pt-BR', { weekday: 'long' });
+    formatGroupHeader(iso) {
+      if (!iso) return '—';
+      try {
+        const cleanIso = String(iso).slice(0, 10);
+        const parts = cleanIso.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return String(iso);
+        const [y, m, d] = parts;
+        const dateBR = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+
+        if (cleanIso === todayISO()) {
+          return `Hoje, ${dateBR}`;
+        }
+
+        const dateObj = new Date(`${cleanIso}T12:00:00`);
+        const rawWeekday = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
+        const capitalizedWeekday = rawWeekday.charAt(0).toUpperCase() + rawWeekday.slice(1);
+
+        return `${capitalizedWeekday}, ${dateBR}`;
+      } catch (err) {
+        console.error('Erro ao formatar data do grupo:', err);
+        return String(iso);
+      }
     },
     catName(id) {
       return this.$store.data.catName(id);
@@ -180,7 +267,7 @@ export function lancamentosPage() {
       this.form = {
         id: l.id,
         tipo: l.tipo,
-        valorStr: (l.valor / 100).toFixed(2).replace('.', ','),
+        valorStr: centsToBRPlain(l.valor),
         descricao: l.descricao || '',
         categoriaId: l.categoria_id || null,
         data: l.data,
@@ -195,6 +282,10 @@ export function lancamentosPage() {
         this.form.categoriaId = this.$store.data.catByTipo(l.tipo)[0]?.id ?? null;
       }
       this.formOpen = true;
+    },
+
+    formatValorInput(e) {
+      this.form.valorStr = formatCurrencyInput(e.target.value);
     },
 
     fecharForm() {
@@ -212,6 +303,12 @@ export function lancamentosPage() {
     },
     get categoriasForm() {
       return this.$store.data.catByTipo(this.form.tipo);
+    },
+    mudaTipoForm() {
+      const list = this.categoriasForm;
+      if (!list.some((c) => c.id === this.form.categoriaId)) {
+        this.form.categoriaId = list[0]?.id ?? null;
+      }
     },
     get podeSalvar() {
       return parseBRLToCents(this.form.valorStr) > 0 && this.form.categoriaId && !this.formSalvando;
@@ -293,12 +390,13 @@ export function lancamentosPage() {
         if (!d) return;
         if (v) {
           if (typeof d.showModal === 'function') d.showModal();
-          this.$nextTick(refreshIcons);
         } else if (typeof d.close === 'function') {
           d.close();
         }
       });
-      this.$watch('filtrados.length', () => this.$nextTick(refreshIcons));
     },
   };
 }
+
+Alpine.data('page', () => lancamentosPage());
+startApp();
